@@ -142,7 +142,15 @@ let inited = false;
 export function init() {
   inited = true;
 
-  addCallback(updateFolderManagerThrottled);
+  addCallback((global: GlobalState) => {
+    // Publish the first populated chat list before throttling subsequent changes
+    if (global.chats.listIds.active?.length && !prevGlobal.allFolderListIds?.length) {
+      updateFolderManager(global);
+      return;
+    }
+
+    updateFolderManagerThrottled();
+  });
   addActionHandler('reset', reset);
 
   const global = getGlobal();
