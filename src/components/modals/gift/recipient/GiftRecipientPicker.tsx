@@ -57,7 +57,7 @@ const GiftRecipientPicker = ({
       className={styles.root}
       isOpen={isOpen}
       onClose={closeGiftRecipientPicker}
-      title={lang('GiftTelegramPremiumOrStarsTitle')}
+      title={lang('GiftAnsiblePremiumOrDiamondsTitle')}
       hasCloseButton
       withFixedHeight
     >

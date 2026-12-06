@@ -72,7 +72,7 @@ const ANONYMOUS_PEER: CustomPeer = {
   avatarIcon: 'author-hidden',
   customPeerAvatarColor: '#9eaab5',
   isCustomPeer: true,
-  titleKey: 'StarsReactionAnonymous',
+  titleKey: 'DiamondsReactionAnonymous',
 };
 
 const PaidReactionModal = ({

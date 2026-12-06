@@ -131,8 +131,8 @@ const Giveaway = ({
           )}
           <p className={styles.description}>
             {stars ? (
-              lang('ChatGiveawayMessageStarsPrizeText', {
-                diamonds: lang('StarsAmountText', { amount: stars }, { pluralValue: stars }),
+              lang('ChatGiveawayMessageDiamondsPrizeText', {
+                diamonds: lang('DiamondsAmountText', { amount: stars }, { pluralValue: stars }),
                 winners: (
                   <>
                     <br />
@@ -245,7 +245,7 @@ const Giveaway = ({
     const isSeveral = otherChannelsCount > 0;
 
     const firstParagraph = stars
-      ? lang(isResultsInfo ? 'BoostingStarsGiveawayHowItWorksTextEnd' : 'BoostingStarsGiveawayHowItWorksText', {
+      ? lang(isResultsInfo ? 'BoostingDiamondsGiveawayHowItWorksTextEnd' : 'BoostingDiamondsGiveawayHowItWorksText', {
         count: stars, chat: chatTitle,
       }, { pluralValue: stars, withNodes: true, withMarkdown: true })
       : lang(isResultsInfo ? 'BoostingGiveawayHowItWorksTextEnd' : 'BoostingGiveawayHowItWorksText', {

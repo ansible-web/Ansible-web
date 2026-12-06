@@ -124,10 +124,10 @@ addActionHandler('openDiamondsBalanceModal', (global, actions, payload): ActionR
   if (!shouldIgnoreBalance && diamondBalance && topup && topup.balanceNeeded <= diamondBalance.amount) {
     actions.showNotification({
       message: {
-        key: 'StarsTopupLinkEnough',
+        key: 'DiamondsTopupLinkEnough',
         options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
       },
-      actionText: { key: 'StarsTopupLinkTopupAnyway' },
+      actionText: { key: 'DiamondsTopupLinkTopupAnyway' },
       action: {
         action: 'openDiamondsBalanceModal',
         payload: { topup, shouldIgnoreBalance: true, tabId },

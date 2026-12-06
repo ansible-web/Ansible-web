@@ -83,7 +83,7 @@ export const CUSTOM_PEER_EXCLUDED_CHAT_TYPES: UniqueCustomPeer[] = [
 export const CUSTOM_PEER_HIDDEN: UniqueCustomPeer<'hidden'> = {
   isCustomPeer: true,
   type: 'hidden',
-  titleKey: 'StarsTransactionHidden',
+  titleKey: 'DiamondsTransactionHidden',
   avatarIcon: 'author-hidden',
   peerColorId: 4,
 };

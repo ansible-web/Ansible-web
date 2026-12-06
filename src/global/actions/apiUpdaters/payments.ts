@@ -38,7 +38,7 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
             },
           },
           title: {
-            key: 'StarsAcquired',
+            key: 'DiamondsAcquired',
             options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
           },
           icon: 'diamond',
@@ -86,11 +86,11 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         actions.showNotification({
           tabId,
           title: {
-            key: 'StarsSubscriptionCompleted',
+            key: 'DiamondsSubscriptionCompleted',
             options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
           },
           message: {
-            key: 'StarsSubscriptionCompletedText',
+            key: 'DiamondsSubscriptionCompletedText',
             variables: {
               amount,
               channel: subscriptionInfo.title,
@@ -106,11 +106,11 @@ addActionHandler('apiUpdate', (global, actions, update): ActionReturnType => {
         actions.showNotification({
           tabId,
           title: {
-            key: 'StarsSubscriptionCompleted',
+            key: 'DiamondsSubscriptionCompleted',
             options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
           },
           message: {
-            key: 'StarsSubscriptionCompletedText',
+            key: 'DiamondsSubscriptionCompletedText',
             variables: {
               amount,
               channel: form.title,

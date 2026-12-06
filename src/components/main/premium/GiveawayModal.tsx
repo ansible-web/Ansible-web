@@ -727,17 +727,17 @@ const GiveawayModal = ({
           >
             <span className="title list-item-ellipsis">
               {dataDiamondsPrepaidGiveaway ? (
-                lang('GiveawayStarsPrepaidTitle', { count: dataDiamondsPrepaidGiveaway.stars })
+                lang('GiveawayDiamondsPrepaidTitle', { count: dataDiamondsPrepaidGiveaway.stars })
               )
                 : lang(
-                  'BoostingTelegramPremiumCountPlural',
+                  'BoostingAnsiblePremiumCountPlural',
                   { count: dataPrepaidGiveaway!.quantity },
                   { pluralValue: dataPrepaidGiveaway!.quantity },
                 )}
             </span>
             <span className="subtitle">
               {dataDiamondsPrepaidGiveaway ? lang(
-                'GiveawayStarsPrepaidDesc',
+                'GiveawayDiamondsPrepaidDesc',
                 { count: dataDiamondsPrepaidGiveaway.quantity },
                 { pluralValue: dataDiamondsPrepaidGiveaway.quantity },
               )
@@ -809,7 +809,7 @@ const GiveawayModal = ({
                 </div>
 
                 <div className={buildClassName(styles.subscription, styles.diamondSubscription)}>
-                  {renderText(lang('BoostGiftStarsInfo'))}
+                  {renderText(lang('BoostGiftDiamondsInfo'))}
                 </div>
 
                 <div className={styles.section}>

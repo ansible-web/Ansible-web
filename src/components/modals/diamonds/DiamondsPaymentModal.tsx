@@ -80,7 +80,7 @@ const DiamondsPaymentModal = ({
     }
 
     const botName = getUserFullName(lang, bot);
-    const diamondsText = lang('StarsAmountText', { amount }, { pluralValue: amount! });
+    const diamondsText = lang('DiamondsAmountText', { amount }, { pluralValue: amount! });
 
     if (paidMediaMessage) {
       const extendedMedia = paidMediaMessage.content.paidMedia!.extendedMedia as ApiMediaExtendedPreview[];

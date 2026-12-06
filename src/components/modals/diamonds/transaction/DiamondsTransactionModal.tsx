@@ -289,7 +289,7 @@ const DiamondsTransactionModal = ({
       tableData.push([lang('BoostReason'), <SafeLink url={giveawayMessageLink} text={lang('AttachGiveaway')} />]);
       tableData.push([
         lang('GiftInfoTitle'),
-        lang('StarsAmountText', { amount: transaction.amount.amount }, { pluralValue: transaction.amount.amount }),
+        lang('DiamondsAmountText', { amount: transaction.amount.amount }, { pluralValue: transaction.amount.amount }),
       ]);
     }
 

@@ -10,6 +10,11 @@ Authors.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.5] - 2026-12-06
+
+- Refresh Web A localization and use the Ansible Diamonds keys in gifts, giveaways,
+  paid reactions and balance notifications.
+
 ## [0.4.4] - Unreleased
 
 - Integrate Telegram Web A 13.0.4 through `f67802b364` (API layer 234).

@@ -211,7 +211,7 @@ const BoostStatistics = ({
     if (hasDiamonds) {
       customPeer = {
         ...CUSTOM_PEER_STAR_TEMPLATE,
-        title: lang('StarsAmountText', { amount: boost.stars }, { pluralValue: boost.stars }),
+        title: lang('DiamondsAmountText', { amount: boost.stars }, { pluralValue: boost.stars }),
       };
     }
 
@@ -337,13 +337,13 @@ const BoostStatistics = ({
                     >
                       <span className="title list-item-ellipsis">
                         {isDiamondsGiveaway
-                          ? lang('GiveawayStarsPrepaidTitle', { count: prepaidGiveaway.stars })
-                          : lang('BoostingTelegramPremiumCountPlural', {
+                          ? lang('GiveawayDiamondsPrepaidTitle', { count: prepaidGiveaway.stars })
+                          : lang('BoostingAnsiblePremiumCountPlural', {
                             count: prepaidGiveaway.quantity,
                           }, { pluralValue: prepaidGiveaway.quantity })}
                       </span>
                       <span className="subtitle">
-                        {isDiamondsGiveaway ? lang('GiveawayStarsPrepaidDesc', {
+                        {isDiamondsGiveaway ? lang('GiveawayDiamondsPrepaidDesc', {
                           count: prepaidGiveaway.quantity,
                         }, { pluralValue: prepaidGiveaway.quantity })
                           : lang('PrepaidGiveawayMonths', {
