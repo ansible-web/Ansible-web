@@ -6,7 +6,7 @@ import type {
 import type { DeepLinkMethod } from './deepLinkParser';
 import { LeftColumnContent } from '../types';
 
-import { API_CHAT_TYPES, RE_TG_LINK, TON_CURRENCY_CODE } from '../config';
+import { API_CHAT_TYPES, RE_TG_LINK } from '../config';
 import { IS_BAD_URL_PARSER } from './browser/globalEnvironment';
 import { tryParseDeepLink } from './deepLinkParser';
 import { handleSetLanguageLink } from './setLanguageLink';
@@ -111,8 +111,7 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
             actions.openDiamondsBalanceModal({});
             return true;
           case 'ton':
-            actions.openDiamondsBalanceModal({ currency: TON_CURRENCY_CODE });
-            return true;
+            return false;
           case 'send-gift':
             actions.openGiftRecipientPicker();
             return true;
@@ -128,9 +127,6 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
       case 'stars':
         actions.openDiamondsBalanceModal({});
         return true;
-      case 'ton':
-        actions.openDiamondsBalanceModal({ currency: TON_CURRENCY_CODE });
-        return true;
       case 'oauth':
         if (linkContext?.type !== 'inner') return false;
         actions.requestLinkUrlAuth({ url: parsedLink.url });
@@ -141,6 +137,9 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
           suggestedName: parsedLink.name,
           suggestedUsername: parsedLink.username,
         });
+        return true;
+      case 'botInviteLink':
+        if (parsedLink.username) actions.openBotInviteModal({ username: parsedLink.username });
         return true;
       default:
         break;
@@ -194,8 +193,11 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
             text,
           });
         } else if (phone) {
+          const phoneNumber = phone.match(/^[+ ]?(\d+)$/)?.[1];
+          if (!phoneNumber) return false;
+
           openChatByPhoneNumber({
-            phoneNumber: phone,
+            phoneNumber,
             startAttach: startattach,
             attach,
             text,
@@ -291,8 +293,18 @@ export const processDeepLink = (url: string, linkContext?: LinkContext): boolean
 };
 
 export function formatShareText(url?: string, text?: string, title?: string): ApiFormattedText {
-  return {
+  return buildLinkDraft({
     text: [url, title, text].filter(Boolean).join('\n'),
+  });
+}
+
+export function buildLinkDraft(draft: ApiFormattedText): ApiFormattedText {
+  if (!draft.text.startsWith('@')) return draft;
+
+  return {
+    ...draft,
+    text: ` ${draft.text}`,
+    entities: draft.entities?.map((entity) => ({ ...entity, offset: entity.offset + 1 })),
   };
 }
 

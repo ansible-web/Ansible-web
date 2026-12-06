@@ -37,7 +37,6 @@ type OwnProps = {
   onClose: NoneToVoidFunction;
   onButtonClick?: NoneToVoidFunction;
   withBalanceBar?: boolean;
-  currencyInBalanceBar?: 'TON' | 'XTR';
   isLowStackPriority?: true;
 };
 
@@ -62,7 +61,6 @@ const TableInfoModal = ({
   onButtonClick,
   withBalanceBar,
   isLowStackPriority,
-  currencyInBalanceBar,
 }: OwnProps) => {
   const { openChat } = getActions();
 
@@ -87,7 +85,6 @@ const TableInfoModal = ({
       headerRightToolBar={headerRightToolBar}
       onClose={onClose}
       withBalanceBar={withBalanceBar}
-      currencyInBalanceBar={currencyInBalanceBar}
       isLowStackPriority={isLowStackPriority}
     >
       {headerAvatarPeer && (

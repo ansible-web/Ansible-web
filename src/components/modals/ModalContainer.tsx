@@ -9,7 +9,6 @@ import { pick } from '../../util/iteratees';
 import useCurrentOrPrev from '../../hooks/useCurrentOrPrev';
 import useShowTransition from '../../hooks/useShowTransition';
 
-import VerificationMonetizationModal from '../common/VerificationMonetizationModal.async';
 import BrowserCloseConfirmationModal from '../main/BrowserCloseConfirmationModal.async';
 import SafeLinkModal from '../main/SafeLinkModal.async';
 import AboutAdsModal from './aboutAds/AboutAdsModal.async';
@@ -20,6 +19,7 @@ import AutoDeleteTimerModal from './autoDeleteTimer/AutoDeleteTimerModal.async';
 import BirthdaySetupModal from './birthday/BirthdaySetupModal.async';
 import BoostModal from './boost/BoostModal.async';
 import BotCreationModal from './botCreation/BotCreationModal.async';
+import BotInviteModal from './botInvite/BotInviteModal.async';
 import BrowserModal from './browser/BrowserModal.async';
 import ChatInviteModal from './chatInvite/ChatInviteModal.async';
 import ChatlistModal from './chatlist/ChatlistModal.async';
@@ -59,7 +59,6 @@ import GiftTransferConfirmModal from './gift/transfer/GiftTransferConfirmModal.a
 import GiftTransferModal from './gift/transfer/GiftTransferModal.async';
 import GiftUpgradeModal from './gift/upgrade/GiftUpgradeModal.async';
 import GiftInfoValueModal from './gift/value/GiftInfoValueModal.async';
-import GiftWithdrawModal from './gift/withdraw/GiftWithdrawModal.async';
 import GiftCodeModal from './giftcode/GiftCodeModal.async';
 import InviteViaLinkModal from './inviteViaLink/InviteViaLinkModal.async';
 import JoinGroupCallModal from './joinGroupCall/JoinGroupCallModal.async';
@@ -70,6 +69,7 @@ import MapModal from './map/MapModal.async';
 import MediaAccessModal from './mediaAccess/MediaAccessModal.async';
 import MusicPickerModal from './musicPicker/MusicPickerModal.async';
 import OneTimeMediaModal from './oneTimeMedia/OneTimeMediaModal.async';
+import PaidMessageConfirmModal from './paidMessageConfirm/PaidMessageConfirmModal.async';
 import PaidReactionModal from './paidReaction/PaidReactionModal.async';
 import PasskeyModal from './passkey/PasskeyModal.async';
 import PollModal from './poll/PollModal.async';
@@ -144,8 +144,6 @@ type ModalKey = keyof Pick<
   | 'activeGiftAuctionsModal'
   | 'diamondGiftPriceDecreaseInfoModal'
   | 'aboutDiamondGiftModal'
-  | 'monetizationVerificationModal'
-  | 'giftWithdrawModal'
   | 'preparedMessageModal'
   | 'sharePreparedMessageModal'
   | 'requestPeerModal'
@@ -176,12 +174,15 @@ type ModalKey = keyof Pick<
   | 'languageModal'
   | 'autoDeleteTimerModal'
   | 'botCreationModal'
+  | 'botInviteModal'
+  | 'paidMessageConfirmModal'
   | 'settingsConfirmation'
   | 'joinGroupCallModal'
   | 'mediaAccessModal'
 >;
 type WrappedModalKey = 'pollModal' | 'musicPicker' | 'mapModal' | 'safeLinkModalUrl' | 'autoDeleteTimerModal'
-  | 'botCreationModal' | 'settingsConfirmation' | 'mediaAccessModal' | 'joinGroupCallModal';
+  | 'botCreationModal' | 'botInviteModal' | 'settingsConfirmation' | 'mediaAccessModal' | 'joinGroupCallModal'
+  | 'paidMessageConfirmModal';
 type LegacyModalKey = Exclude<ModalKey, WrappedModalKey>;
 
 type ModalStateProps = {
@@ -282,8 +283,6 @@ const LEGACY_MODALS: LegacyModalRegistry = {
   activeGiftAuctionsModal: ActiveGiftAuctionsModal,
   diamondGiftPriceDecreaseInfoModal: DiamondGiftPriceDecreaseInfoModal,
   aboutDiamondGiftModal: AboutDiamondGiftModal,
-  monetizationVerificationModal: VerificationMonetizationModal,
-  giftWithdrawModal: GiftWithdrawModal,
   giftStatusInfoModal: GiftStatusInfoModal,
   preparedMessageModal: PreparedMessageModal,
   sharePreparedMessageModal: SharePreparedMessageModal,
@@ -320,9 +319,11 @@ const WRAPPED_MODALS: WrappedModalRegistry = {
   safeLinkModalUrl: SafeLinkModal,
   autoDeleteTimerModal: AutoDeleteTimerModal,
   botCreationModal: BotCreationModal,
+  botInviteModal: BotInviteModal,
   settingsConfirmation: SettingsConfirmationModal,
   mediaAccessModal: MediaAccessModal,
   joinGroupCallModal: JoinGroupCallModal,
+  paidMessageConfirmModal: PaidMessageConfirmModal,
 };
 
 const LEGACY_MODAL_KEYS = Object.keys(LEGACY_MODALS) as LegacyModalKey[];

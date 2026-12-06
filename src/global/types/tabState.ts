@@ -71,8 +71,7 @@ import type {
 import type { ParsedCheckList } from '../../components/middle/composer/helpers/parseCheckList';
 import type { FoldersActions } from '../../hooks/reducers/useFoldersReducer';
 import type { ReducerAction } from '../../hooks/useReducer';
-import type {
-  ActiveDownloads,
+import type { ActiveDownloads,
   ActiveEmojiInteraction,
   ChatCreationProgress,
   ChatMediaSearchParams,
@@ -108,10 +107,10 @@ import type {
   SharedMediaType,
   ShippingOption,
   ShuffleState,
+  StoryPublisherState, StoryUpload,
   StoryViewerOrigin,
   TabThread,
-  ThreadId,
-} from '../../types';
+  ThreadId } from '../../types';
 import type { BrowserState } from '../../types/browser';
 import type { RegularLangKey } from '../../types/language';
 import type { WebAppMediaKind } from '../../types/webapp';
@@ -253,6 +252,7 @@ export type TabState = {
   };
 
   activeChatFolder: number;
+  unreadOnlyFolderIds?: number[];
   tabThreads: Record<string, Record<ThreadId, TabThread>>;
   forumPanelChatId?: string;
   communityPanelId?: string;
@@ -412,6 +412,11 @@ export type TabState = {
   };
 
   paymentMessageConfirmDialogKey?: string;
+  paidMessageConfirmModal?: {
+    chatId: string;
+    messagePriceInDiamonds: number;
+    messagesCount: number;
+  };
 
   storyViewer: {
     isRibbonShown?: boolean;
@@ -441,6 +446,10 @@ export type TabState = {
       storyIdsByPeerId: Record<string, number[]>;
     };
   };
+  storyPublisher?: StoryPublisherState;
+  storyUploads?: StoryUpload[];
+  isStoryDraftsOpen?: true;
+
   storyStealthModal?: {
     targetPeerId: string;
   } | Record<string, never>;
@@ -506,7 +515,6 @@ export type TabState = {
     messageIds?: number[];
     storyId?: number;
     audioItem?: PlaybackItemRef;
-    audioPendingSend?: { toChatId: string; toThreadId?: ThreadId; stars: number };
     toChatId?: string;
     toThreadId?: ThreadId;
     withMyScore?: boolean;
@@ -666,6 +674,7 @@ export type TabState = {
     threadId: ThreadId;
     messageListType: MessageListType;
     shouldInsertToRichInput?: boolean;
+    isForStory?: true;
     shared?: MusicPickerSharedResults;
     global?: MusicPickerGlobalResults;
   };
@@ -697,6 +706,10 @@ export type TabState = {
     suggestedName?: string;
     suggestedUsername?: string;
     occupiedUsername?: string;
+  };
+
+  botInviteModal?: {
+    botId: string;
   };
 
   sharePreparedMessageModal?: {
@@ -973,10 +986,6 @@ export type TabState = {
     };
   };
 
-  monetizationStatistics?: {
-    chatId: string;
-  };
-
   giftCodeModal?: {
     slug: string;
     message?: {
@@ -1046,7 +1055,6 @@ export type TabState = {
       balanceNeeded: number;
       purpose?: string;
     };
-    currency?: ApiTypeCurrencyAmount['currency'];
   };
 
   giftInfoModal?: {
@@ -1143,12 +1151,6 @@ export type TabState = {
     gift: ApiDiamondGiftUnique;
   };
 
-  giftWithdrawModal?: {
-    gift: ApiSavedDiamondGift;
-    isLoading?: boolean;
-    errorKey?: RegularLangFnParameters;
-  };
-
   giftStatusInfoModal?: {
     emojiStatus: ApiEmojiStatusCollectible;
   };
@@ -1214,12 +1216,6 @@ export type TabState = {
   profileRatingModal?: {
     userId: string;
     level: number;
-  };
-
-  monetizationVerificationModal?: {
-    chatId: string;
-    isLoading?: boolean;
-    errorKey?: RegularLangFnParameters;
   };
 
   quickPreview?: {

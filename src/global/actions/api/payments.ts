@@ -10,7 +10,7 @@ import type {
 } from '../../types';
 import { PaymentStep } from '../../../types';
 
-import { TON_CURRENCY_CODE, USD_CURRENCY_CODE } from '../../../config';
+import { STARS_CURRENCY_CODE, USD_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { getStripeError } from '../../../util/payments/stripe';
 import { getServerTime } from '../../../util/serverTime';
@@ -803,20 +803,6 @@ addActionHandler('openBoostStatistics', async (global, actions, payload): Promis
   setGlobal(global);
 });
 
-addActionHandler('openMonetizationStatistics', (global, actions, payload): ActionReturnType => {
-  const { chatId, tabId = getCurrentTabId() } = payload;
-
-  const chat = selectChat(global, chatId);
-  if (!chat) return;
-
-  global = updateTabState(global, {
-    monetizationStatistics: {
-      chatId,
-    },
-  }, tabId);
-  setGlobal(global);
-});
-
 addActionHandler('loadMoreBoosters', async (global, actions, payload): Promise<void> => {
   const { isGifts, tabId = getCurrentTabId() } = payload || {};
   let tabState = selectTabState(global, tabId);
@@ -1208,21 +1194,16 @@ async function payInputDiamondInvoice<T extends GlobalState>(
   ...[tabId = getCurrentTabId()]: TabArgs<T>
 ) {
   const actions = getActions();
-  const balance = price.currency === TON_CURRENCY_CODE ? global.ton?.balance : global.stars?.balance;
-
-  if (balance === undefined) return;
+  if (price.currency !== STARS_CURRENCY_CODE) return;
+  const balance = global.stars?.balance;
+  if (!balance) return;
 
   if (balance.amount < price.amount) {
-    if (price.currency !== TON_CURRENCY_CODE && balance.currency !== TON_CURRENCY_CODE) {
-      actions.showNotification({
-        message: {
-          key: 'DiamondsBuyNotEnough',
-          variables: { count: price.amount - balance.amount },
-        },
-        tabId,
-      });
-    }
-    actions.openDiamondsBalanceModal({ currency: price.currency, tabId });
+    actions.showNotification({
+      message: { key: 'DiamondsBuyNotEnough', variables: { count: price.amount - balance.amount } },
+      tabId,
+    });
+    actions.openDiamondsBalanceModal({ tabId });
     return;
   }
 
@@ -1317,54 +1298,6 @@ addActionHandler('openGiftAuctionBySlug', async (global, actions, payload): Prom
   }
 
   actions.openGiftAuctionModal({ gift: auctionState.gift, tabId });
-});
-
-addActionHandler('processDiamondGiftWithdrawal', async (global, actions, payload): Promise<void> => {
-  const {
-    gift, password, tabId = getCurrentTabId(),
-  } = payload;
-
-  let giftWithdrawModal = selectTabState(global, tabId).giftWithdrawModal;
-  if (!giftWithdrawModal) return;
-
-  global = updateTabState(global, {
-    giftWithdrawModal: {
-      ...giftWithdrawModal,
-      isLoading: true,
-      errorKey: undefined,
-    },
-  }, tabId);
-  setGlobal(global);
-
-  const inputGift = getRequestInputSavedDiamondGift(global, gift);
-  if (!inputGift) {
-    return;
-  }
-
-  const result = await callApi('fetchDiamondGiftWithdrawalUrl', { inputGift, password });
-
-  if (!result) {
-    return;
-  }
-
-  global = getGlobal();
-  giftWithdrawModal = selectTabState(global, tabId).giftWithdrawModal;
-  if (!giftWithdrawModal) return;
-
-  if ('error' in result) {
-    global = updateTabState(global, {
-      giftWithdrawModal: {
-        ...giftWithdrawModal,
-        isLoading: false,
-        errorKey: result.messageKey,
-      },
-    }, tabId);
-    setGlobal(global);
-    return;
-  }
-
-  actions.openUrl({ url: result.url, tabId });
-  actions.closeGiftWithdrawModal({ tabId });
 });
 
 function handlePaymentFormError(error: string, tabId: number) {

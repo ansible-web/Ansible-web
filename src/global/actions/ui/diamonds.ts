@@ -1,7 +1,6 @@
 import type { ApiDiamondGiftUnique, ApiSavedDiamondGift } from '../../../api/types';
 import type { ActionReturnType } from '../../types';
 
-import { STARS_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { addTabStateResetterAction } from '../../helpers/meta';
 import { getDiamondsTransactionFromGift, getPrizeDiamondsTransactionFromGiveaway } from '../../helpers/payments';
@@ -117,7 +116,6 @@ addActionHandler('openDiamondsBalanceModal', (global, actions, payload): ActionR
     originGift,
     topup,
     shouldIgnoreBalance,
-    currency = STARS_CURRENCY_CODE,
     tabId = getCurrentTabId(),
   } = payload || {};
 
@@ -151,7 +149,6 @@ addActionHandler('openDiamondsBalanceModal', (global, actions, payload): ActionR
       originReaction,
       originGift,
       topup,
-      currency,
     },
   }, tabId);
 });
@@ -533,18 +530,6 @@ addActionHandler('openDiamondGiftPriceDecreaseInfoModal', (global, actions, payl
 
 addTabStateResetterAction('closeDiamondGiftPriceDecreaseInfoModal', 'diamondGiftPriceDecreaseInfoModal');
 
-addActionHandler('openGiftWithdrawModal', (global, actions, payload): ActionReturnType => {
-  const { gift, tabId = getCurrentTabId() } = payload || {};
-
-  return updateTabState(global, {
-    giftWithdrawModal: {
-      gift,
-    },
-  }, tabId);
-});
-
-addTabStateResetterAction('closeGiftWithdrawModal', 'giftWithdrawModal');
-
 addActionHandler('openGiftStatusInfoModal', (global, actions, payload): ActionReturnType => {
   const { emojiStatus, tabId = getCurrentTabId() } = payload || {};
 
@@ -560,20 +545,6 @@ addActionHandler('closeGiftStatusInfoModal', (global, actions, payload): ActionR
 
   return updateTabState(global, {
     giftStatusInfoModal: undefined,
-  }, tabId);
-});
-
-addActionHandler('clearGiftWithdrawError', (global, actions, payload): ActionReturnType => {
-  const { tabId = getCurrentTabId() } = payload || {};
-  const tabState = selectTabState(global, tabId);
-  const giftWithdrawModal = tabState?.giftWithdrawModal;
-  if (!giftWithdrawModal) return undefined;
-
-  return updateTabState(global, {
-    giftWithdrawModal: {
-      ...giftWithdrawModal,
-      errorKey: undefined,
-    },
   }, tabId);
 });
 

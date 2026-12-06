@@ -196,6 +196,11 @@ const DiamondsGiftModal = ({
           </div>
         </div>
       </div>
+      <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
+        <h2 className={styles.starHeaderText}>
+          {user ? lang('GiftDiamondsTitle') : lang('DiamondListGetDiamonds')}
+        </h2>
+      </div>
     </Modal>
   );
 };

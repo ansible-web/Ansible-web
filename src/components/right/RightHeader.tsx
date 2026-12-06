@@ -53,7 +53,6 @@ type OwnProps = {
   isStatistics?: boolean;
   isBoostStatistics?: boolean;
   isMessageStatistics?: boolean;
-  isMonetizationStatistics?: boolean;
   isStoryStatistics?: boolean;
   isPollResults?: boolean;
   isCreatingTopic?: boolean;
@@ -100,7 +99,6 @@ enum HeaderContent {
   MessageStatistics,
   StoryStatistics,
   BoostStatistics,
-  MonetizationStatistics,
   Management,
   ManageInitial,
   ManageChannelSubscribers,
@@ -139,7 +137,6 @@ const RightHeader = ({
   isStatistics,
   isMessageStatistics,
   isStoryStatistics,
-  isMonetizationStatistics,
   isBoostStatistics,
   isPollResults,
   isCreatingTopic,
@@ -317,8 +314,6 @@ const RightHeader = ({
     HeaderContent.CreateTopic
   ) : isEditingTopic ? (
     HeaderContent.EditTopic
-  ) : isMonetizationStatistics ? (
-    HeaderContent.MonetizationStatistics
   ) : undefined; // When column is closed
 
   const renderingContentKey = useCurrentOrPrev(contentKey, true) ?? -1;
@@ -441,6 +436,7 @@ const RightHeader = ({
                     round
                     color="danger"
                     size="smaller"
+                    isText
                     ariaLabel={lang('Delete')}
                     onClick={openDeleteDialog}
                     iconName="delete"
@@ -471,8 +467,6 @@ const RightHeader = ({
         return <h3 className="title">{lang('StatsStoryTitle')}</h3>;
       case HeaderContent.BoostStatistics:
         return <h3 className="title">{lang('Boosts')}</h3>;
-      case HeaderContent.MonetizationStatistics:
-        return <h3 className="title">{lang('ChannelEarnTitle')}</h3>;
       case HeaderContent.SharedMedia:
         return <h3 className="title">{lang('SharedMedia')}</h3>;
       case HeaderContent.ManageChannelSubscribers:
@@ -672,6 +666,7 @@ const RightHeader = ({
         size="smaller"
         onClick={handleClose}
         ariaLabel={isBackButton ? lang('Back') : lang('Close')}
+        testId="right-column-close"
       >
         <div className={buttonClassName} />
       </Button>

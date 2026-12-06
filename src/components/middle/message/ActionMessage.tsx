@@ -5,6 +5,7 @@ import {
 import { getActions, withGlobal } from '../../../global';
 
 import type {
+  ApiAvailableReaction,
   ApiKeyboardButton,
   ApiMessage,
   ApiPeer,
@@ -40,7 +41,7 @@ import { selectThreadReadState } from '../../../global/selectors/threads';
 import { IS_TAURI } from '../../../util/browser/globalEnvironment';
 import { IS_ANDROID, IS_FLUID_BACKGROUND_SUPPORTED } from '../../../util/browser/windowEnvironment';
 import buildClassName from '../../../util/buildClassName';
-import { isLocalMessageId } from '../../../util/keys/messageKey';
+import { getMessageKey, isLocalMessageId } from '../../../util/keys/messageKey';
 import { getServerTime } from '../../../util/serverTime';
 import { isElementInViewport } from '../../../util/visibility/isElementInViewport';
 import { preventMessageInputBlur } from '../helpers/preventMessageInputBlur';
@@ -105,6 +106,8 @@ type StateProps = {
   isInSelectMode?: boolean;
   hasUnreadReaction?: boolean;
   hasUnreadPollVote?: boolean;
+  availableReactions?: ApiAvailableReaction[];
+  hasActiveReactions?: boolean;
   isResizingContainer?: boolean;
   scrollTargetPosition?: ScrollTargetPosition;
   isAccountFrozen?: boolean;
@@ -146,6 +149,8 @@ const ActionMessage = ({
   isInSelectMode,
   hasUnreadReaction,
   hasUnreadPollVote,
+  availableReactions,
+  hasActiveReactions,
   isResizingContainer,
   scrollTargetPosition,
   isAccountFrozen,
@@ -304,6 +309,8 @@ const ActionMessage = ({
     getIsMessageListReady,
   );
   const isContextMenuShown = contextMenuAnchor !== undefined;
+  // Menu animations delay visibility updates, so chips mount their animated emoji before a reaction is picked there
+  const withAnimatedReactions = hasActiveReactions || isContextMenuOpen;
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement, MouseEvent>) => {
     preventMessageInputBlur(e);
@@ -735,6 +742,8 @@ const ActionMessage = ({
           isOutside
           message={message}
           threadId={threadId}
+          availableReactions={availableReactions}
+          withAnimatedEmoji={withAnimatedReactions}
           observeIntersection={observeIntersectionForPlaying}
           isCurrentUserPremium={isCurrentUserPremium}
           isAccountFrozen={isAccountFrozen}
@@ -798,6 +807,8 @@ export default memo(withGlobal<OwnProps>(
       isInSelectMode: selectIsInSelectMode(global),
       hasUnreadReaction,
       hasUnreadPollVote,
+      availableReactions: message.reactions ? global.reactions.availableReactions : undefined,
+      hasActiveReactions: Boolean(tabState.activeReactions[getMessageKey(message)]?.length),
       isResizingContainer,
       scrollTargetPosition,
       isAccountFrozen,

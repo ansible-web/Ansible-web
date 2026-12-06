@@ -9,6 +9,7 @@ import { toChannelId } from './entities/ids';
 import { isUsernameValid } from './entities/username';
 
 export type DeepLinkMethod = 'resolve'
+  | 'botinvite'
   | 'login'
   | 'passport'
   | 'settings'
@@ -36,7 +37,6 @@ export type DeepLinkMethod = 'resolve'
   | 'stars_topup'
   | 'nft'
   | 'stars'
-  | 'ton'
   | 'stargift_auction'
   | 'premium'
   | 'oauth'
@@ -163,10 +163,6 @@ interface DiamondsModalLink {
   type: 'stars';
 }
 
-interface TonModalLink {
-  type: 'ton';
-}
-
 interface SettingsScreenLink {
   type: 'settings';
   path?: string;
@@ -175,6 +171,11 @@ interface SettingsScreenLink {
 interface OAuthLink {
   type: 'oauth';
   url: string;
+}
+
+interface BotInviteLink {
+  type: 'botInviteLink';
+  username?: string;
 }
 
 interface NewBotLink {
@@ -201,9 +202,9 @@ type DeepLink = LanguageLink
   | GiftUniqueLink
   | GiftAuctionLink
   | DiamondsModalLink
-  | TonModalLink
   | SettingsScreenLink
   | OAuthLink
+  | BotInviteLink
   | NewBotLink
   | ContactLink;
 
@@ -366,8 +367,6 @@ function parseTgLink(url: URL) {
       return buildGiftAuctionLink({ slug: queryParams.slug });
     case 'stars':
       return { type: 'stars' } satisfies DiamondsModalLink;
-    case 'ton':
-      return { type: 'ton' } satisfies TonModalLink;
     case 'settings':
       return { type: 'settings', path: pathParams.join('/').toLowerCase() || undefined } satisfies SettingsScreenLink;
     case 'oauth':
@@ -378,6 +377,8 @@ function parseTgLink(url: URL) {
         username: queryParams.username,
         name: queryParams.name,
       });
+    case 'botInviteLink':
+      return buildBotInviteLink({ username: queryParams.username });
     default:
       break;
   }
@@ -514,6 +515,8 @@ function parseHttpLink(url: URL): DeepLink | undefined {
         username: pathParams[2],
         name: queryParams.name,
       });
+    case 'botInviteLink':
+      return buildBotInviteLink({ username: pathParams[1] });
     default:
       break;
   }
@@ -544,6 +547,7 @@ function getHttpDeepLinkType(
     if (method === 'boost') return 'chatBoostLink';
     if (method === 'nft') return 'giftUniqueLink';
     if (method === 'auction') return 'giftAuctionLink';
+    if (method === 'botinvite' && isUsernameValid(pathParams[1])) return 'botInviteLink';
     if (method === 'c') {
       if (queryParams.boost !== undefined) return 'chatBoostLink';
       return 'privateChannelLink';
@@ -628,8 +632,6 @@ function getTgDeepLinkType(
       return 'giftAuctionLink';
     case 'stars':
       return 'stars';
-    case 'ton':
-      return 'ton';
     case 'settings': {
       return 'settings';
     }
@@ -637,6 +639,8 @@ function getTgDeepLinkType(
       return 'oauth';
     case 'newbot':
       return 'newBotLink';
+    case 'botinvite':
+      return 'botInviteLink';
     default:
       break;
   }
@@ -947,6 +951,15 @@ function buildNewBotLink(params: BuilderParams<NewBotLink>): BuilderReturnType<N
     managerUsername,
     username,
     name,
+  };
+}
+
+function buildBotInviteLink(params: BuilderParams<BotInviteLink>): BuilderReturnType<BotInviteLink> {
+  const { username } = params;
+
+  return {
+    type: 'botInviteLink',
+    username: username && isUsernameValid(username) ? username : undefined,
   };
 }
 

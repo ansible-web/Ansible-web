@@ -30,7 +30,7 @@ import type {
   ApiVideo,
   ApiWebPage,
 } from '../../api/types';
-import type { GlobalState, TabState } from '../../global/types';
+import type { ActionPayloads, GlobalState, TabState } from '../../global/types';
 import type {
   EditingDraft,
   IAnchorPosition,
@@ -67,6 +67,7 @@ import {
   getMessageDocumentPhoto,
   getMessagePhoto,
   getMessageVideo,
+  getOutgoingMessagesCount,
   getPhotoFullDimensions,
   getReactionKey,
   getStoryKey,
@@ -103,6 +104,7 @@ import {
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
   selectIsInSelectMode,
+  selectIsPeerPaidMessagesStarsUnknown,
   selectIsPremiumPurchaseBlocked,
   selectIsReactionPickerOpen,
   selectIsRightColumnShown,
@@ -133,6 +135,7 @@ import {
   selectNoWebPage,
   selectTabThreadParam,
 } from '../../global/selectors/threads';
+import { areDeepEqual } from '../../util/areDeepEqual';
 import { revokeAttachmentUrls } from '../../util/attachments';
 import {
   IS_ANDROID, IS_IOS, IS_TOUCH_ENV, IS_VIDEO_RECORDING_SUPPORTED, IS_VOICE_RECORDING_SUPPORTED,
@@ -177,6 +180,7 @@ import useInterval from '../../hooks/schedulers/useInterval';
 import useTimeout from '../../hooks/schedulers/useTimeout';
 import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
 import useCurrentOrPrev from '../../hooks/useCurrentOrPrev';
+import useDerivedSignal from '../../hooks/useDerivedSignal';
 import useDerivedState from '../../hooks/useDerivedState';
 import useEffectWithPrevDeps from '../../hooks/useEffectWithPrevDeps';
 import useFlag from '../../hooks/useFlag';
@@ -339,6 +343,7 @@ type StateProps = {
   noWebPage?: boolean;
   isContactRequirePremium?: boolean;
   paidMessagesDiamonds?: number;
+  isPaidMessagesStarsUnknown?: boolean;
   effect?: ApiAvailableEffect;
   effectReactions?: ApiReaction[];
   areEffectsSupported?: boolean;
@@ -486,6 +491,7 @@ const Composer = ({
   noWebPage,
   isContactRequirePremium,
   paidMessagesDiamonds,
+  isPaidMessagesStarsUnknown,
   effect,
   effectReactions,
   areEffectsSupported,
@@ -598,7 +604,7 @@ const Composer = ({
   const chatEmojiSetId = emojiSet?.id;
 
   const isEphemeralReply = draft?.replyInfo?.type === 'ephemeral';
-  const canSchedule = !paidMessagesDiamonds && !isMonoforum && !isEphemeralReply;
+  const canSchedule = !paidMessagesDiamonds && !isPaidMessagesStarsUnknown && !isMonoforum && !isEphemeralReply;
 
   const {
     canSendStickers, canSendGifs, canAttachMedia, canAttachPolls, canAttachEmbedLinks, canAttachToDoLists,
@@ -610,13 +616,14 @@ const Composer = ({
       isChatWithBot,
       isChatWithSelf,
       isInStoryViewer,
-      paidMessagesDiamonds,
+      Boolean(paidMessagesDiamonds) || isPaidMessagesStarsUnknown,
       isInScheduledList,
       isEphemeralReply,
     ),
     [
-      chat, chatFullInfo, isChatWithBot, isChatWithSelf, isInStoryViewer, paidMessagesDiamonds, isInScheduledList,
-      isEphemeralReply,
+      chat, chatFullInfo, isChatWithBot, isChatWithSelf, isInStoryViewer,
+      paidMessagesDiamonds, isPaidMessagesStarsUnknown,
+      isInScheduledList, isEphemeralReply,
     ],
   );
 
@@ -706,20 +713,24 @@ const Composer = ({
   const handleRichMediaSelect = useLastCallback((files: File[], shouldSendAsFile?: boolean) => {
     handleRichMediaFiles(files, undefined, undefined, shouldSendAsFile);
   });
-  const richMessage = richEditor.value;
-  const richMessageAsFormatted = richMessage ? getRichInputAsFormatted(richMessage) : undefined;
-  const hasInputContent = richEditor.isReady ? !richEditor.isEmpty() : false;
-  const isOverRegularMessageLimit = Boolean(
-    richMessageAsFormatted
-    && getUtf8Length(richMessageAsFormatted.text) > maxMessageLength,
+  const getRichMessage = richEditor.getCurrentValue;
+  const getHasInputContent = useDerivedSignal(
+    () => richEditor.isReady && !richEditor.isEmpty(),
+    // The value signal in deps is required to subscribe to its updates
+    // eslint-disable-next-line react-hooks-static-deps/exhaustive-deps
+    [getRichMessage, richEditor],
   );
-  const hasRichOnlyContent = Boolean(
-    hasInputContent
-    && (
-      !richMessageAsFormatted
-      || (isCurrentUserPremium && isOverRegularMessageLimit)
-    ),
-  );
+  const getHasRichOnlyContent = useDerivedSignal(() => {
+    if (!getHasInputContent()) return false;
+
+    const richMessageAsFormatted = getRichInputAsFormatted(getRichMessage());
+    return !richMessageAsFormatted
+      || Boolean(isCurrentUserPremium && getUtf8Length(richMessageAsFormatted.text) > maxMessageLength);
+  }, [getHasInputContent, getRichMessage, isCurrentUserPremium, maxMessageLength]);
+  const hasInputContent = useDerivedState(getHasInputContent);
+  const hasRichOnlyContent = useDerivedState(getHasRichOnlyContent);
+  const canUndo = useDerivedState(richEditor.getCanUndo);
+  const canRedo = useDerivedState(richEditor.getCanRedo);
 
   const expandRichInput = useLastCallback(() => {
     setIsRichInputExpanded({ isRichInputExpanded: true });
@@ -844,12 +855,13 @@ const Composer = ({
   const isNeedPremium = isContactRequirePremium && isInStoryViewer;
   const isSendTextBlocked = isNeedPremium || (Boolean(chat) && !canSendPlainText);
 
-  const messagesCount = useDerivedState(() => {
-    if (hasAttachments) return attachments.length;
-    const messagesInInput = hasInputContent ? 1 : 0;
-    if (!isForwarding || !forwardedMessagesCount) return messagesInInput || 1;
-    return forwardedMessagesCount + messagesInInput;
-  }, [hasInputContent, hasAttachments, attachments, isForwarding, forwardedMessagesCount]);
+  const [shouldSendGrouped, setShouldSendGrouped] = useState(attachmentSettings.shouldSendGrouped);
+  const messagesCount = useDerivedState(() => getOutgoingMessagesCount({
+    attachmentsCount: attachments.length,
+    hasText: hasInputContent,
+    isGrouped: shouldSendGrouped,
+    forwardedCount: isForwarding ? forwardedMessagesCount : undefined,
+  }), [hasInputContent, attachments, shouldSendGrouped, isForwarding, forwardedMessagesCount]);
   const paymentDialogKey = `composer-${type}-${messageListType}-${chatId}-${threadId}-${storyId}`;
   const diamondsForAllMessages = paidMessagesDiamonds ? messagesCount * paidMessagesDiamonds : 0;
 
@@ -858,10 +870,73 @@ const Composer = ({
     dialogHandler: paymentMessageConfirmDialogHandler,
     shouldAutoApprove: shouldPaidMessageAutoApprove,
     setAutoApprove: setShouldPaidMessageAutoApprove,
-    handleWithConfirmation: handleActionWithPaymentConfirmation,
-  } = usePaidMessageConfirmation(paymentDialogKey, diamondsForAllMessages, isDiamondsBalanceModalOpen, diamondsBalance);
+    handleWithConfirmation: handleWithMainPaymentConfirmation,
+    cancelWaitingForStars: cancelWaitingForPaidMessagesStars,
+  } = usePaidMessageConfirmation(
+    paymentDialogKey, chatId, diamondsForAllMessages, isDiamondsBalanceModalOpen, diamondsBalance,
+  );
 
-  const isPaidSendDeferred = diamondsForAllMessages > 0 && !shouldPaidMessageAutoApprove;
+  const singleMessagePaymentDialogKey = `${paymentDialogKey}-single`;
+  const {
+    closeConfirmDialog: closeSingleMessagePaymentDialog,
+    dialogHandler: singleMessagePaymentDialogHandler,
+    shouldAutoApprove: shouldSingleMessageAutoApprove,
+    setAutoApprove: setShouldSingleMessageAutoApprove,
+    handleWithConfirmation: handleWithSingleMessagePaymentConfirmation,
+    cancelWaitingForStars: cancelWaitingForSingleMessageStars,
+  } = usePaidMessageConfirmation(
+    singleMessagePaymentDialogKey, chatId, paidMessagesDiamonds || 0, isDiamondsBalanceModalOpen, diamondsBalance,
+  );
+
+  const prevPaidSendRichMessageRef = useRef<ApiInputRichMessage>();
+  useEffect(() => {
+    const richMessage = getRichMessage();
+    if (areDeepEqual(richMessage, prevPaidSendRichMessageRef.current)) return;
+
+    prevPaidSendRichMessageRef.current = richMessage;
+    cancelWaitingForPaidMessagesStars();
+    cancelWaitingForSingleMessageStars();
+  }, [getRichMessage, cancelWaitingForPaidMessagesStars, cancelWaitingForSingleMessageStars]);
+
+  const handleActionWithPaymentConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+    handler: T,
+    ...args: Parameters<T>
+  ) => {
+    cancelWaitingForSingleMessageStars();
+    handleWithMainPaymentConfirmation(handler, ...args);
+  });
+
+  const handleSingleMessageWithPaymentConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+    handler: T,
+    ...args: Parameters<T>
+  ) => {
+    cancelWaitingForPaidMessagesStars();
+    handleWithSingleMessagePaymentConfirmation(handler, ...args);
+  });
+
+  const sendMessageWithPrice = useLastCallback((
+    params: ActionPayloads['sendMessage'], confirmedDiamonds = paidMessagesDiamonds || 0,
+  ) => {
+    sendMessage({ ...params, confirmedDiamonds });
+  });
+
+  const sendMessageAndResetComposer = useLastCallback((
+    params: ActionPayloads['sendMessage'], shouldPreserveInput?: boolean,
+  ) => {
+    sendMessageWithPrice(params);
+    clearDraft({ chatId, threadId, isLocalOnly: true });
+    requestMeasure(() => {
+      resetComposer(shouldPreserveInput);
+    });
+  });
+
+  const sendInlineBotResultAndResetComposer = useLastCallback((params: ActionPayloads['sendInlineBotResult']) => {
+    sendInlineBotResult({ ...params, confirmedDiamonds: paidMessagesDiamonds || 0 });
+    clearDraft({ chatId, threadId, isLocalOnly: true });
+    requestMeasure(() => {
+      resetComposer();
+    });
+  });
 
   const hasWebPagePreview = !hasAttachments && canAttachEmbedLinks && !noWebPage
     && webPagePreview?.webpageType === 'full';
@@ -1055,13 +1130,18 @@ const Composer = ({
     };
   }, [chatId, threadId, discardRecordingVideo]);
 
-  const canSendTyping = isForCurrentMessageList && !isInStoryViewer
-    && !isRichInputExpansionActive && !hasRichOnlyContent && hasInputContent && !editingMessage;
-  useEffectWithPrevDeps(([prevRichMessage]) => {
-    if (canSendTyping && richMessage !== prevRichMessage) {
+  const canSendTyping = isForCurrentMessageList && !isInStoryViewer && !isRichInputExpansionActive && !editingMessage;
+  const prevTypingRichMessageRef = useRef<ApiInputRichMessage>();
+  useEffect(() => {
+    const richMessage = getRichMessage();
+    const isChanged = richMessage !== prevTypingRichMessageRef.current;
+    prevTypingRichMessageRef.current = richMessage;
+    // Content flags come from signals, as a value change runs this before the render that updates them
+    if (canSendTyping && isChanged && richEditor.getIsValueEdited()
+      && getHasInputContent() && !getHasRichOnlyContent()) {
       sendMessageAction({ type: 'typing' });
     }
-  }, [richMessage, canSendTyping, sendMessageAction]);
+  }, [canSendTyping, getHasInputContent, getHasRichOnlyContent, getRichMessage, richEditor, sendMessageAction]);
 
   const isAdmin = chat && isChatAdmin(chat);
 
@@ -1092,7 +1172,7 @@ const Composer = ({
     updateInsertingPeerIdMention({ peerId: undefined });
   }, [insertingPeerIdMention, insertMention]);
 
-  const aiMessageToSendRef = useRef<ApiInputRichMessage>();
+  const [aiMessageToSend, setAiMessageToSend] = useState<ApiInputRichMessage>();
   useEffect(() => {
     if (!IS_BUILT_IN_AI_ENABLED || !isInMessageList || !aiMessageEditorPendingResult) return;
 
@@ -1104,9 +1184,9 @@ const Composer = ({
     if (shouldSendWithAttachments) return;
     if (resultChatId !== chatId || resultThreadId !== threadId) return;
 
-    aiMessageToSendRef.current = updateRichMessage(
+    setAiMessageToSend(updateRichMessage(
       content.type === 'rich' ? content.richMessage : buildRichMessageFromFormatted(content.text), true,
-    );
+    ));
 
     if (!shouldSend) clearAiMessageEditorPendingResult();
   }, [isInMessageList, aiMessageEditorPendingResult, chatId,
@@ -1118,7 +1198,7 @@ const Composer = ({
     draft,
     chatId,
     threadId,
-    richMessage,
+    getRichMessage,
     replaceRichMessage: updateRichMessage,
     editedMessage: editingMessage,
     isDisabled: isInStoryViewer || Boolean(requestedDraft) || (!hasSuggestedPost && isMonoforum),
@@ -1128,7 +1208,7 @@ const Composer = ({
   useLoadLinkPreview({
     chatId,
     threadId,
-    richMessage,
+    getRichMessage,
   });
 
   const resetComposer = useLastCallback((shouldPreserveInput = false, shouldSkipCollapseLatch = false) => {
@@ -1240,7 +1320,7 @@ const Composer = ({
   });
 
   const [handleEditComplete, handleEditCancel, shouldForceShowEditing] = useEditing(
-    richMessage,
+    getRichMessage,
     updateRichMessage,
     editingMessage,
     resetComposer,
@@ -1508,6 +1588,7 @@ const Composer = ({
     scheduledAt,
     scheduleRepeatPeriod,
     isInvertedMedia,
+    confirmedDiamonds,
   }: {
     attachments: ApiAttachment[];
     sendCompressed?: boolean;
@@ -1516,6 +1597,7 @@ const Composer = ({
     scheduledAt?: number;
     scheduleRepeatPeriod?: number;
     isInvertedMedia?: true;
+    confirmedDiamonds?: number;
   }) => {
     if (!validateEphemeralReply()) return;
 
@@ -1539,7 +1621,7 @@ const Composer = ({
         attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
       });
     } else {
-      sendMessage({
+      sendMessageWithPrice({
         messageList: currentMessageList,
         text,
         entities,
@@ -1550,7 +1632,8 @@ const Composer = ({
         attachments: prepareAttachmentsToSend(attachmentsToSend, sendCompressed),
         shouldGroupMessages: sendGrouped,
         isInvertedMedia,
-      });
+        shouldSendForwards: true,
+      }, confirmedDiamonds);
     }
 
     lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1569,6 +1652,7 @@ const Composer = ({
     sendCompressed: boolean,
     sendGrouped: boolean,
     isInvertedMedia?: true,
+    isSilent?: boolean,
   ) => {
     if (canSendAttachments(attachments)) {
       if (editingMessage) {
@@ -1581,13 +1665,32 @@ const Composer = ({
         return;
       }
 
-      handleActionWithPaymentConfirmation(sendAttachments, {
-        attachments,
-        sendCompressed,
-        sendGrouped,
-        isInvertedMedia,
-      });
+      handleActionWithPaymentConfirmation(sendModalAttachments, sendCompressed, isInvertedMedia, isSilent);
     }
+  });
+
+  const sendModalAttachments = useLastCallback((
+    sendCompressed: boolean, isInvertedMedia?: true, isSilent?: boolean,
+  ) => {
+    if (!attachments.length) return;
+
+    sendAttachments({
+      attachments,
+      sendCompressed,
+      sendGrouped: shouldSendGrouped,
+      isInvertedMedia,
+      isSilent,
+    });
+  });
+
+  const handleAttachmentModalClear = useLastCallback(() => {
+    cancelWaitingForPaidMessagesStars();
+    handleClearAttachments();
+  });
+
+  const handleTodoListModalClear = useLastCallback(() => {
+    cancelWaitingForSingleMessageStars();
+    closeTodoListModal();
   });
 
   const handleSendAttachments = useLastCallback((
@@ -1614,6 +1717,7 @@ const Composer = ({
   const handleSendCore = useLastCallback(
     (
       currentAttachments: ApiAttachment[],
+      confirmedDiamonds: number,
       isSilent = false,
       scheduledAt?: number,
       scheduleRepeatPeriod?: number,
@@ -1634,6 +1738,7 @@ const Composer = ({
             scheduledAt,
             scheduleRepeatPeriod,
             isSilent,
+            confirmedDiamonds,
           });
         }
         return;
@@ -1659,7 +1764,7 @@ const Composer = ({
             richMessage: richMessageToSend,
           });
         } else {
-          sendMessage({
+          sendMessageWithPrice({
             messageList: currentMessageList,
             richMessage: richMessageToSend,
             scheduledAt,
@@ -1667,7 +1772,8 @@ const Composer = ({
             isSilent,
             shouldUpdateStickerSetOrder,
             effectId,
-          });
+            shouldSendForwards: true,
+          }, confirmedDiamonds);
         }
 
         lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1701,7 +1807,7 @@ const Composer = ({
 
         if (areEffectsSupported) saveEffectInDraft({ chatId, threadId, effectId: undefined });
 
-        sendMessage({
+        sendMessageWithPrice({
           messageList: currentMessageList,
           text,
           entities,
@@ -1713,7 +1819,8 @@ const Composer = ({
           effectId,
           webPageMediaSize: shouldSkipWebPagePreview ? undefined : attachmentSettings.webPageMediaSize,
           webPageUrl: shouldUseWebPagePreview ? webPagePreview.url : undefined,
-        });
+          shouldSendForwards: true,
+        }, confirmedDiamonds);
       }
 
       lastMessageSendTimeSecondsRef.current = getServerTime();
@@ -1745,6 +1852,7 @@ const Composer = ({
     }
 
     isSilent = isSilent || isSilentPosting;
+    const confirmedDiamonds = paidMessagesDiamonds || 0;
 
     let currentAttachments = attachments;
 
@@ -1778,7 +1886,9 @@ const Composer = ({
       }
     }
 
-    handleSendCore(currentAttachments, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview);
+    handleSendCore(
+      currentAttachments, confirmedDiamonds, isSilent, scheduledAt, scheduleRepeatPeriod, shouldSkipWebPagePreview,
+    );
   });
 
   const handleSendWithConfirmation = useLastCallback((
@@ -1796,9 +1906,11 @@ const Composer = ({
     );
   });
 
+  // Runs after the render that applies `aiMessageToSend`, so content flags and the paid message count match it.
+  // The value signal stays out of deps, as it notifies before that render.
   useEffect(() => {
     if (!IS_BUILT_IN_AI_ENABLED || !isInMessageList || !aiMessageEditorPendingResult?.shouldSend
-      || richMessage !== aiMessageToSendRef.current
+      || richEditor.getCurrentValue() !== aiMessageToSend
       || aiMessageEditorPendingResult.chatId !== chatId
       || aiMessageEditorPendingResult.threadId !== threadId) return;
 
@@ -1807,8 +1919,8 @@ const Composer = ({
     if (!editingMessage && !isComposerBlocked) {
       handleSendWithConfirmation(isSilent, scheduledAt, scheduleRepeatPeriod, true);
     }
-  }, [isInMessageList, aiMessageEditorPendingResult, richMessage, chatId, threadId, editingMessage, isComposerBlocked,
-    clearAiMessageEditorPendingResult, handleSendWithConfirmation]);
+  }, [isInMessageList, aiMessageEditorPendingResult, aiMessageToSend, richEditor, chatId, threadId, editingMessage,
+    isComposerBlocked, clearAiMessageEditorPendingResult, handleSendWithConfirmation]);
 
   const handleOpenAiEditor = useLastCallback(() => {
     if (!isInMessageList || hasRichMediaBlocking) return;
@@ -1896,6 +2008,7 @@ const Composer = ({
         queryId,
         scheduledAt,
         isSilent: isSilent || isSilentPosting,
+        confirmedDiamonds: paidMessagesDiamonds || 0,
       });
       return;
     }
@@ -1909,7 +2022,7 @@ const Composer = ({
       void handleSendAttachments(sendCompressed, sendGrouped, isSilent, scheduledAt, isInvertedMedia,
         scheduleRepeatPeriod);
     } else {
-      sendMessage({
+      sendMessageWithPrice({
         ...args,
         messageList,
         scheduledAt,
@@ -1929,8 +2042,7 @@ const Composer = ({
 
   useEffect(() => {
     if (requestedDraft) {
-      updateRichMessage(undefined);
-      insertFormattedTextAndUpdateCursor(requestedDraft, true);
+      updateRichMessage(isComposerBlocked ? undefined : buildRichMessageFromFormatted(requestedDraft), true);
       resetOpenChatWithDraft();
 
       requestNextMutation(() => {
@@ -1938,7 +2050,7 @@ const Composer = ({
         focusEditableElement(messageInput, true);
       });
     }
-  }, [editableInputId, insertFormattedTextAndUpdateCursor, requestedDraft, resetOpenChatWithDraft, updateRichMessage]);
+  }, [editableInputId, isComposerBlocked, requestedDraft, resetOpenChatWithDraft, updateRichMessage]);
 
   useEffect(() => {
     if (requestedDraftFiles?.length) {
@@ -2020,14 +2132,12 @@ const Composer = ({
           resetComposer(true);
         });
       });
+      clearDraft({ chatId, threadId, isLocalOnly: true });
     } else {
-      handleActionWithPaymentConfirmation(sendMessage, { messageList: currentMessageList, gif, isSilent });
-      requestMeasure(() => {
-        resetComposer(true);
-      });
+      handleSingleMessageWithPaymentConfirmation(
+        sendMessageAndResetComposer, { messageList: currentMessageList, gif, isSilent }, true,
+      );
     }
-
-    clearDraft({ chatId, threadId, isLocalOnly: true });
   });
 
   const handleGifAddCaption = useLastCallback((gif: ApiVideo) => {
@@ -2062,24 +2172,20 @@ const Composer = ({
           currentMessageList!,
         );
         requestMeasure(() => {
-          resetComposer(shouldPreserveInput, !isInScheduledList || isPaidSendDeferred);
+          resetComposer(shouldPreserveInput, !isInScheduledList);
         });
       });
     } else {
-      handleActionWithPaymentConfirmation(
-        sendMessage,
+      handleSingleMessageWithPaymentConfirmation(
+        sendMessageAndResetComposer,
         {
           messageList: currentMessageList,
           sticker,
           isSilent,
           shouldUpdateStickerSetOrder: shouldUpdateStickerSetOrder && canUpdateStickerSetsOrder,
         },
+        shouldPreserveInput,
       );
-      clearDraft({ chatId, threadId, isLocalOnly: true });
-
-      requestMeasure(() => {
-        resetComposer(shouldPreserveInput, isPaidSendDeferred);
-      });
     }
   });
 
@@ -2109,9 +2215,13 @@ const Composer = ({
           currentMessageList!,
         );
       });
+      clearDraft({ chatId, threadId, isLocalOnly: true });
+      requestMeasure(() => {
+        resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList));
+      });
     } else {
-      handleActionWithPaymentConfirmation(
-        sendInlineBotResult,
+      handleSingleMessageWithPaymentConfirmation(
+        sendInlineBotResultAndResetComposer,
         {
           id: inlineResult.id,
           queryId: inlineResult.queryId,
@@ -2126,11 +2236,6 @@ const Composer = ({
     if (IS_IOS && messageInput && messageInput === document.activeElement) {
       applyIosAutoCapitalizationFix(messageInput);
     }
-
-    clearDraft({ chatId, threadId, isLocalOnly: true });
-    requestMeasure(() => {
-      resetComposer(false, Boolean(isScheduleRequested && !isInScheduledList) || isPaidSendDeferred);
-    });
   });
 
   const handleBotCommandSelect = useLastCallback(() => {
@@ -2240,6 +2345,7 @@ const Composer = ({
     const convertedSource = todoListModal?.initialCheckList ? { chatId, threadId } : undefined;
 
     if (isInScheduledList) {
+      closeTodoListModal();
       requestMessageSchedule((scheduledAt, scheduleRepeatPeriod) => {
         handleActionWithPaymentConfirmation(
           scheduleTodoList,
@@ -2251,7 +2357,7 @@ const Composer = ({
         );
       });
     } else {
-      handleActionWithPaymentConfirmation(
+      handleSingleMessageWithPaymentConfirmation(
         sendTodoList,
         { messageList: currentMessageList, todo, isSilent: isSilentPosting },
         convertedSource,
@@ -2263,7 +2369,8 @@ const Composer = ({
     params: { messageList: MessageList; todo: ApiNewMediaTodo; isSilent?: boolean },
     convertedSource?: ConvertedCheckListSource,
   ) => {
-    sendMessage(params);
+    sendMessageWithPrice(params);
+    closeTodoListModal();
     if (convertedSource) clearConvertedDraft(convertedSource);
   });
 
@@ -2286,7 +2393,7 @@ const Composer = ({
     }
 
     requestMeasure(() => {
-      resetComposer(false, isPaidSendDeferred);
+      resetComposer();
     });
   });
 
@@ -2300,9 +2407,6 @@ const Composer = ({
           currentMessageList!,
         );
       });
-    } else if (additionalArgs && ('sendCompressed' in additionalArgs || 'sendGrouped' in additionalArgs)) {
-      const { sendCompressed = false, sendGrouped = false, isInvertedMedia } = additionalArgs;
-      void handleSendAttachments(sendCompressed, sendGrouped, true, undefined, isInvertedMedia);
     } else {
       void handleSend(true);
     }
@@ -2428,8 +2532,9 @@ const Composer = ({
 
   useEffect(() => {
     updateShouldShowRichInputButton();
-  }, [richMessage, hasAttachments, hasInputContent, windowWidth]);
-  useResizeObserver(inputRef, updateShouldShowRichInputButton, hasAttachments);
+  }, [hasAttachments, hasInputContent]);
+  // `inputRef` switches from the `MessageInputAsync` placeholder to the editable element before the editor is ready
+  useResizeObserver(inputRef, updateShouldShowRichInputButton, hasAttachments || !richEditor.isReady);
 
   const withBotMenuButton = isChatWithBot && botMenuButton?.type === 'webApp' && !editingMessage
     && messageListType === 'thread';
@@ -2699,7 +2804,7 @@ const Composer = ({
       }] : undefined;
     }
 
-    handleActionWithPaymentConfirmation(sendMessage, { text, entities, isReaction: true });
+    handleActionWithPaymentConfirmation(sendMessageWithPrice, { text, entities, isReaction: true });
     closeReactionPicker();
   });
 
@@ -2795,7 +2900,12 @@ const Composer = ({
 
   const handleSendSilentAttachments = useLastCallback(
     (sendCompressed: boolean, sendGrouped: boolean, isInvertedMedia?: true) => {
-      handleActionWithPaymentConfirmation(sendSilent, { sendCompressed, sendGrouped, isInvertedMedia });
+      if (isInScheduledList) {
+        handleActionWithPaymentConfirmation(sendSilent, { sendCompressed, sendGrouped, isInvertedMedia });
+        return;
+      }
+
+      handleSendAttachmentsFromModal(sendCompressed, sendGrouped, isInvertedMedia, true);
     },
   );
 
@@ -2916,12 +3026,14 @@ const Composer = ({
         onSend={handleSendAttachmentsFromModal}
         onSendScheduled={handleSendScheduledAttachments}
         onFileAppend={handleAppendFiles}
-        onClear={handleClearAttachments}
+        onClear={handleAttachmentModalClear}
         onAttachmentsUpdate={handleSetAttachments}
         editingMessage={editingMessage}
         onSendWhenOnline={sendWhenOnline}
         canScheduleUntilOnline={canSchedule && canScheduleUntilOnline && !isViewOnceEnabled}
-        paidMessagesDiamonds={paidMessagesDiamonds}
+        diamondsForAllMessages={diamondsForAllMessages}
+        shouldSendGrouped={shouldSendGrouped}
+        onSendGroupedChange={setShouldSendGrouped}
       />
       <MediaEditor
         isOpen={Boolean(editingRichMediaAttachment)}
@@ -2934,7 +3046,7 @@ const Composer = ({
       {isForCurrentMessageList && (
         <ToDoListModal
           modal={todoListModal}
-          onClear={closeTodoListModal}
+          onClear={handleTodoListModalClear}
           onSend={handleToDoListSend}
         />
       )}
@@ -3074,7 +3186,7 @@ const Composer = ({
               color="translucent"
               ariaLabel={undoLabel}
               iconName="undo"
-              disabled={!richEditor.canUndo}
+              disabled={!canUndo}
               onClick={richEditor.undo}
             />
             <Button
@@ -3084,7 +3196,7 @@ const Composer = ({
               color="translucent"
               ariaLabel={redoLabel}
               iconName="redo"
-              disabled={!richEditor.canRedo}
+              disabled={!canRedo}
               onClick={richEditor.redo}
             />
           </div>
@@ -3332,6 +3444,7 @@ const Composer = ({
       </div>
       <Button
         ref={mainButtonRef}
+        testId="composer-main-button"
         round
         color={isInStoryViewer ? 'translucent' : 'secondary'}
         className={buildClassName(
@@ -3424,6 +3537,16 @@ const Composer = ({
         shouldAutoApprove={shouldPaidMessageAutoApprove}
         setAutoApprove={setShouldPaidMessageAutoApprove}
         confirmHandler={paymentMessageConfirmDialogHandler}
+      />
+      <PaymentMessageConfirmDialog
+        isOpen={paymentMessageConfirmDialogKey === singleMessagePaymentDialogKey && Boolean(paidMessagesDiamonds)}
+        onClose={closeSingleMessagePaymentDialog}
+        userName={chat ? getPeerTitle(lang, chat) : undefined}
+        messagePriceInDiamonds={paidMessagesDiamonds || 0}
+        messagesCount={1}
+        shouldAutoApprove={shouldSingleMessageAutoApprove}
+        setAutoApprove={setShouldSingleMessageAutoApprove}
+        confirmHandler={singleMessagePaymentDialogHandler}
       />
       <ConfirmDialog
         isOpen={isRemoveUnsupportedDialogOpen}
@@ -3557,7 +3680,7 @@ export default memo(withGlobal<OwnProps>(
     const effectReactions = global.reactions.effectReactions;
 
     const maxMessageLength = selectCurrentLimit(global, 'messageLength');
-    const isForwarding = chatId === tabState.forwardMessages.toChatId;
+    const isForwarding = type !== 'story' && chatId === tabState.forwardMessages.toChatId;
     const isReplying = Boolean(draft?.replyInfo);
     const hasSuggestedPost = Boolean(draft?.suggestedPostInfo);
     const diamondsBalance = global.stars?.balance.amount || 0;
@@ -3662,6 +3785,7 @@ export default memo(withGlobal<OwnProps>(
       richMessageMaxMedia: global.appConfig.richMessageMaxMedia,
       richMessageMaxTableColumns: global.appConfig.richMessageMaxTableColumns,
       paidMessagesDiamonds,
+      isPaidMessagesStarsUnknown: selectIsPeerPaidMessagesStarsUnknown(global, chatId),
       shouldPaidMessageAutoApprove,
       isSilentPosting,
       paymentMessageConfirmDialogKey: tabState.paymentMessageConfirmDialogKey,

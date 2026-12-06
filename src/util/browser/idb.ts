@@ -68,4 +68,4 @@ class IdbStore {
 export const MAIN_IDB_STORE = new IdbStore('tt-data');
 export const PASSCODE_IDB_STORE = new IdbStore('tt-passcode');
 export const PUSH_IDB_STORE = new IdbStore('tt-push');
-export const TON_CONNECT_IDB_STORE = new IdbStore('tt-tonconnect');
+export const STORY_DRAFTS_IDB_STORE = new IdbStore('tt-story-drafts');

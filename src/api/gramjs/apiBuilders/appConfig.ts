@@ -1,6 +1,8 @@
 import { Api as GramJs } from '../../../lib/gramjs';
 
-import type { ApiAppConfig, ApiLimitType, ApiPremiumSection } from '../../types';
+import type {
+  ApiAppConfig, ApiLimitType, ApiPremiumSection, ApiStoryFeatureAvailability,
+} from '../../types';
 
 import { omitUndefined } from '../../../util/iteratees';
 import {
@@ -30,7 +32,12 @@ type Limit =
   | 'saved_dialogs_pinned_limit'
   | 'reactions_user_max'
   | 'aicompose_tone_saved_limit'
-  | 'bots_create_limit';
+  | 'bots_create_limit'
+  | 'story_caption_length_limit'
+  | 'story_expiring_limit'
+  | 'stories_sent_weekly_limit'
+  | 'stories_sent_monthly_limit'
+  | 'stories_suggested_reactions_limit';
 type LimitKey = `${Limit}_${LimitType}`;
 type LimitsConfig = Record<LimitKey, number>;
 
@@ -79,6 +86,10 @@ export interface GramJsAppConfig extends LimitsConfig {
   story_viewers_expire_period: number;
   stories_changelog_user_id: number;
   stories_pinned_to_top_count_max: number;
+  stories_posting?: ApiStoryFeatureAvailability;
+  stories_entities?: ApiStoryFeatureAvailability;
+  stories_area_url_max?: number;
+  weather_search_username?: string;
   // Boosts
   group_transcribe_level_min?: number;
   new_noncontact_peers_require_premium_without_ownpremium?: boolean;
@@ -241,6 +252,11 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
       moreAccounts: DEFAULT_LIMITS.moreAccounts,
       aiComposeToneSaved: getLimit(appConfig, 'aicompose_tone_saved_limit', 'aiComposeToneSaved'),
       botsCreate: getLimit(appConfig, 'bots_create_limit', 'botsCreate'),
+      storyCaptionLength: getLimit(appConfig, 'story_caption_length_limit', 'storyCaptionLength'),
+      storiesExpiring: getLimit(appConfig, 'story_expiring_limit', 'storiesExpiring'),
+      storiesWeekly: getLimit(appConfig, 'stories_sent_weekly_limit', 'storiesWeekly'),
+      storiesMonthly: getLimit(appConfig, 'stories_sent_monthly_limit', 'storiesMonthly'),
+      storySuggestedReactions: getLimit(appConfig, 'stories_suggested_reactions_limit', 'storySuggestedReactions'),
     },
     richMessageLengthLimit: appConfig.rich_message_length_limit ?? DEFAULT_APP_CONFIG.richMessageLengthLimit,
     richMessageMaxBlocks: appConfig.rich_message_max_blocks ?? DEFAULT_APP_CONFIG.richMessageMaxBlocks,
@@ -253,6 +269,10 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     storyViewersExpirePeriod: appConfig.story_viewers_expire_period,
     storyChangelogUserId: appConfig.stories_changelog_user_id?.toString(),
     maxPinnedStoriesCount: appConfig.stories_pinned_to_top_count_max,
+    storiesPosting: appConfig.stories_posting ?? DEFAULT_APP_CONFIG.storiesPosting,
+    storiesEntities: appConfig.stories_entities ?? DEFAULT_APP_CONFIG.storiesEntities,
+    storyLinksLimit: appConfig.stories_area_url_max ?? DEFAULT_APP_CONFIG.storyLinksLimit,
+    weatherSearchUsername: appConfig.weather_search_username ?? DEFAULT_APP_CONFIG.weatherSearchUsername,
     groupTranscribeLevelMin: appConfig.group_transcribe_level_min,
     canLimitNewMessagesWithoutPremium: appConfig.new_noncontact_peers_require_premium_without_ownpremium,
     diamondsPaidMessagesAvailable: appConfig.stars_paid_messages_available,
@@ -294,7 +314,6 @@ export function buildAppConfig(json: GramJs.TypeJSONValue, hash: number): ApiApp
     tonSuggestedPostAmountMax: buildNanotons(appConfig.ton_suggested_post_amount_max),
     tonSuggestedPostAmountMin: buildNanotons(appConfig.ton_suggested_post_amount_min),
     tonUsdRate: appConfig.ton_usd_rate,
-    tonTopupUrl: appConfig.ton_topup_url,
     pollMaxAnswers: appConfig.poll_answers_max,
     pollClosePeriodMax: appConfig.poll_close_period_max,
     pollCountriesMax: appConfig.poll_countries_max,

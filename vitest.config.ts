@@ -12,6 +12,7 @@ export default defineConfig(async (configEnv) => mergeConfig(
     },
     test: {
       environment: 'jsdom',
+      setupFiles: ['./dev/setupTestBrowser.ts'],
       // Agent worktrees under `.claude/` hold stale copies of the tests
       exclude: [...configDefaults.exclude, '.claude/**'],
     },

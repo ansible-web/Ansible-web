@@ -1,11 +1,10 @@
 import { Api as GramJs } from '../../../lib/gramjs';
 
 import type {
-  ApiChat, ApiMessagePublicForward, ApiPeer, ApiPostStatistics, ApiStoryPublicForward, StatisticsGraph,
+  ApiChat, ApiMessagePublicForward, ApiPostStatistics, ApiStoryPublicForward, StatisticsGraph,
 } from '../../types';
 
 import {
-  buildChannelMonetizationStatistics,
   buildChannelStatistics,
   buildGraph,
   buildGroupStatistics,
@@ -14,9 +13,7 @@ import {
   buildStoryPublicForwards,
 } from '../apiBuilders/statistics';
 import { buildInputChannel, buildInputPeer, DEFAULT_PRIMITIVES } from '../gramjsBuilders';
-import { checkErrorType, wrapError } from '../helpers/misc';
 import { invokeRequest } from './client';
-import { getPassword } from './twoFaSettings';
 
 export async function fetchChannelStatistics({
   chat, dcId,
@@ -35,26 +32,6 @@ export async function fetchChannelStatistics({
     stats: buildChannelStatistics(result),
     users: [],
   };
-}
-
-export async function fetchChannelMonetizationStatistics({
-  peer, dcId,
-}: {
-  peer: ApiPeer;
-  dcId?: number;
-}) {
-  const result = await invokeRequest(new GramJs.payments.GetStarsRevenueStats({
-    ton: true,
-    peer: buildInputPeer(peer.id, peer.accessHash),
-  }), {
-    dcId,
-  });
-
-  if (!result) {
-    return undefined;
-  }
-
-  return buildChannelMonetizationStatistics(result);
 }
 
 export async function fetchGroupStatistics({
@@ -221,42 +198,4 @@ export async function fetchStoryPublicForwards({
     count: result.count,
     nextOffset: result.nextOffset,
   };
-}
-
-export async function fetchMonetizationRevenueWithdrawalUrl({
-  peer, currentPassword,
-}: {
-  peer: ApiPeer;
-  currentPassword: string;
-}) {
-  try {
-    const password = await getPassword(currentPassword);
-
-    if (!password) {
-      return undefined;
-    }
-
-    if ('error' in password) {
-      return password;
-    }
-
-    const result = await invokeRequest(new GramJs.payments.GetStarsRevenueWithdrawalUrl({
-      ton: true,
-      peer: buildInputPeer(peer.id, peer.accessHash),
-      password,
-    }), {
-      shouldThrow: true,
-    });
-
-    if (!result) {
-      return undefined;
-    }
-
-    return { url: result.url };
-  } catch (err: unknown) {
-    if (!checkErrorType(err)) return undefined;
-    return wrapError(err);
-  }
-
-  return undefined;
 }

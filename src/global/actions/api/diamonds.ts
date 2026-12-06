@@ -10,7 +10,6 @@ import type { ActionReturnType } from '../../types';
 import {
   DEFAULT_RESALE_GIFTS_FILTER_OPTIONS,
   STARS_CURRENCY_CODE,
-  TON_CURRENCY_CODE,
 } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { buildCollectionByCallback, buildCollectionByKey } from '../../../util/iteratees';
@@ -53,71 +52,47 @@ addActionHandler('loadDiamondStatus', async (global): Promise<void> => {
   const currentDiamondsStatus = global.stars;
   const needsTopupOptions = !currentDiamondsStatus?.topupOptions;
 
-  const [starsStatus, tonStatus, topupOptions] = await Promise.all([
+  const [starsStatus, topupOptions] = await Promise.all([
     callApi('fetchDiamondsStatus'),
-    callApi('fetchDiamondsStatus', { isTon: true }),
     needsTopupOptions ? callApi('fetchDiamondsTopupOptions') : undefined,
   ]);
 
-  if (!(starsStatus || tonStatus) || (needsTopupOptions && !topupOptions)) {
+  if (!starsStatus || starsStatus.balance.currency !== STARS_CURRENCY_CODE || (needsTopupOptions && !topupOptions)) {
     return;
   }
 
   global = getGlobal();
 
-  if (starsStatus && starsStatus.balance.currency === STARS_CURRENCY_CODE) {
-    global = {
-      ...global,
-      stars: {
-        ...currentDiamondsStatus,
-        balance: starsStatus.balance,
-        topupOptions: topupOptions || currentDiamondsStatus!.topupOptions,
-        history: {
-          all: undefined,
-          inbound: undefined,
-          outbound: undefined,
-        },
-        subscriptions: undefined,
+  global = {
+    ...global,
+    stars: {
+      ...currentDiamondsStatus,
+      balance: starsStatus.balance,
+      topupOptions: topupOptions || currentDiamondsStatus!.topupOptions,
+      history: {
+        all: undefined,
+        inbound: undefined,
+        outbound: undefined,
       },
-    };
+      subscriptions: undefined,
+    },
+  };
 
-    if (starsStatus.history) {
-      global = appendDiamondsTransactions(global, 'all', starsStatus.history, starsStatus.nextHistoryOffset);
-    }
-
-    if (starsStatus.subscriptions) {
-      global = appendDiamondsSubscriptions(global, starsStatus.subscriptions, starsStatus.nextSubscriptionOffset);
-    }
+  if (starsStatus.history) {
+    global = appendDiamondsTransactions(global, 'all', starsStatus.history, starsStatus.nextHistoryOffset);
   }
 
-  if (tonStatus?.balance.currency === TON_CURRENCY_CODE) {
-    global = {
-      ...global,
-      ton: {
-        ...tonStatus,
-        balance: tonStatus.balance,
-        history: {
-          all: undefined,
-          inbound: undefined,
-          outbound: undefined,
-        },
-      },
-    };
-
-    global = updateStarsBalance(global, tonStatus.balance);
-
-    if (tonStatus.history) {
-      global = appendDiamondsTransactions(global, 'all', tonStatus.history, tonStatus.nextHistoryOffset, true);
-    }
+  if (starsStatus.subscriptions) {
+    global = appendDiamondsSubscriptions(global, starsStatus.subscriptions, starsStatus.nextSubscriptionOffset);
   }
 
   setGlobal(global);
 });
 
 addActionHandler('loadDiamondsTransactions', async (global, actions, payload): Promise<void> => {
-  const { type, isTon } = payload;
+  const { type } = payload;
 
-  const history = isTon ? global.ton?.history[type] : global.stars?.history[type];
+  const history = global.stars?.history[type];
   const offset = history?.nextOffset;
   if (history && !offset) return; // Already loaded all
 
@@ -125,7 +100,6 @@ addActionHandler('loadDiamondsTransactions', async (global, actions, payload): P
     isInbound: type === 'inbound',
     isOutbound: type === 'outbound',
     offset: offset || '',
-    isTon,
   });
 
   if (!result) {
@@ -136,7 +110,7 @@ addActionHandler('loadDiamondsTransactions', async (global, actions, payload): P
 
   global = updateStarsBalance(global, result.balance);
   if (result.history) {
-    global = appendDiamondsTransactions(global, type, result.history, result.nextOffset, isTon);
+    global = appendDiamondsTransactions(global, type, result.history, result.nextOffset);
   }
   setGlobal(global);
 });

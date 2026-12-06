@@ -8,7 +8,7 @@ import type {
 } from '../../../../api/types';
 import type { TabState } from '../../../../global/types';
 
-import { STARS_CURRENCY_CODE, TON_CURRENCY_CODE } from '../../../../config';
+import { STARS_CURRENCY_CODE } from '../../../../config';
 import { getHasAdminRight } from '../../../../global/helpers';
 import { getPeerTitle, isApiPeerChat, isApiPeerUser } from '../../../../global/helpers/peers';
 import { getMainUsername } from '../../../../global/helpers/users';
@@ -18,7 +18,7 @@ import { copyTextToClipboard } from '../../../../util/clipboard';
 import { formatCurrencyAsString } from '../../../../util/formatCurrency';
 import { formatDateTime, secondsToDate } from '../../../../util/localization/dateFormat';
 import {
-  formatDiamondsAsIcon, formatDiamondsAsText, formatTonAsIcon, formatTonAsText,
+  formatDiamondsAsIcon, formatDiamondsAsText,
   NEXT_ARROW_REPLACEMENT,
 } from '../../../../util/localization/format';
 import { CUSTOM_PEER_HIDDEN } from '../../../../util/objects/customPeer';
@@ -112,7 +112,6 @@ const GiftInfoModal = ({
   const lang = useLang();
 
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState<boolean>(false);
-  const [shouldPayInTon] = useState<boolean>(false);
   const [giftMessage, setGiftMessage] = useState('');
   const [shouldHideName, setShouldHideName] = useState(true);
 
@@ -162,21 +161,7 @@ const GiftInfoModal = ({
   const canDelete = Boolean(canManage && !renderingModal?.isFromMessage && (!isTargetChat || isChatOwner)
     && gift?.type === 'starGift' && !gift.isLimited && !gift.isAuction && !savedGift.isRefunded);
 
-  function getResalePrice(isInTon?: boolean) {
-    if (!isGiftUnique) return undefined;
-    const amounts = gift.resellPrice;
-    if (!amounts) return undefined;
-
-    if (gift?.resaleTonOnly || isInTon) {
-      return amounts.find((amount) => amount.currency === TON_CURRENCY_CODE);
-    }
-
-    return amounts.find((amount) => amount.currency === STARS_CURRENCY_CODE);
-  }
-
-  const resellPrice = getResalePrice();
-  const confirmPrice = getResalePrice(shouldPayInTon);
-  const resellPriceInDiamonds = resellPrice?.currency === TON_CURRENCY_CODE && isGiftUnique
+  const resellPrice = isGiftUnique && !gift.resaleTonOnly
     ? gift.resellPrice?.find((amount) => amount.currency === STARS_CURRENCY_CODE)
     : undefined;
   const canBuyGift = !isSelfUnique && gift?.type === 'starGiftUnique'
@@ -241,7 +226,7 @@ const GiftInfoModal = ({
   });
 
   const handleBuyGift = useLastCallback(() => {
-    if (gift?.type !== 'starGiftUnique' || !getResalePrice()) return;
+    if (gift?.type !== 'starGiftUnique' || !resellPrice) return;
     setGiftMessage('');
     setShouldHideName(true);
     setIsConfirmModalOpen(true);
@@ -253,7 +238,7 @@ const GiftInfoModal = ({
 
   const handleConfirmBuyGift = useLastCallback(() => {
     const peer = recipientPeer || currentUser;
-    const price = getResalePrice(shouldPayInTon);
+    const price = resellPrice;
     if (!peer || !price || gift?.type !== 'starGiftUnique') return;
     closeConfirmModal();
     closeGiftModal();
@@ -334,18 +319,9 @@ const GiftInfoModal = ({
         <Button className={styles.buyButton} onClick={handleBuyGift}>
           <span>
             {lang('ButtonBuyGift', {
-              diamonds: resellPrice.currency === TON_CURRENCY_CODE
-                ? formatTonAsIcon(lang, resellPrice.amount, { isMono: true })
-                : formatDiamondsAsIcon(lang, resellPrice.amount, {}),
+              diamonds: formatDiamondsAsIcon(lang, resellPrice.amount, {}),
             }, { withNodes: true })}
           </span>
-          {resellPrice?.currency === TON_CURRENCY_CODE && Boolean(resellPriceInDiamonds) && (
-            <span className={styles.footerHint}>
-              {lang('GiftBuyEqualsTo', {
-                diamonds: formatDiamondsAsIcon(lang, resellPriceInDiamonds.amount),
-              }, { withNodes: true })}
-            </span>
-          )}
         </Button>
       );
     }
@@ -554,9 +530,7 @@ const GiftInfoModal = ({
       <div className={styles.headerRightButtons}>
         {Boolean(resellPrice?.amount) && (
           <div className={styles.giftResalePriceContainer}>
-            {resellPrice.currency === TON_CURRENCY_CODE
-              ? formatTonAsIcon(lang, resellPrice.amount, { isMono: true, className: styles.giftResalePriceDiamond })
-              : formatDiamondsAsIcon(lang, resellPrice.amount, { className: styles.giftResalePriceDiamond })}
+            {formatDiamondsAsIcon(lang, resellPrice.amount, { className: styles.giftResalePriceDiamond })}
           </div>
         )}
         {canCraft && (
@@ -905,28 +879,19 @@ const GiftInfoModal = ({
         moreMenuItems={moreMenuItems}
         onClose={handleClose}
         withBalanceBar={Boolean(canBuyGift)}
-        currencyInBalanceBar={confirmPrice?.currency}
         isLowStackPriority={renderingModal?.craftSlotIndex !== undefined ? true : undefined}
       />
-      {uniqueGift && currentUser && Boolean(confirmPrice) && (
+      {uniqueGift && currentUser && Boolean(resellPrice) && (
         <ConfirmDialog
           isOpen={isConfirmModalOpen}
           noDefaultTitle
           onClose={closeConfirmModal}
           confirmLabel={lang('ButtonBuyGift', {
-            diamonds: confirmPrice?.currency === TON_CURRENCY_CODE
-              ? formatTonAsIcon(lang, confirmPrice.amount)
-              : formatDiamondsAsIcon(lang, confirmPrice.amount),
+            diamonds: formatDiamondsAsIcon(lang, resellPrice.amount),
           }, { withNodes: true })}
           confirmHandler={handleConfirmBuyGift}
         >
 
-          {uniqueGift.resaleTonOnly
-            && (
-              <div className={styles.descriptionConfirm}>
-                {lang('ConfirmBuyGiftForGramDescription')}
-              </div>
-            )}
           <GiftTransferPreview
             peer={recipientPeer || currentUser}
             gift={uniqueGift}
@@ -939,9 +904,7 @@ const GiftInfoModal = ({
               <p>
                 {lang('GiftBuyConfirmDescription', {
                   gift: lang('GiftUnique', { title: uniqueGift.title, number: uniqueGift.number }),
-                  diamonds: confirmPrice?.currency === TON_CURRENCY_CODE
-                    ? formatTonAsText(lang, confirmPrice.amount)
-                    : formatDiamondsAsText(lang, confirmPrice.amount),
+                  diamonds: formatDiamondsAsText(lang, resellPrice.amount),
                 }, {
                   withNodes: true,
                   withMarkdown: true,
@@ -953,9 +916,7 @@ const GiftInfoModal = ({
               <p>
                 {lang('GiftBuyForPeerConfirmDescription', {
                   gift: lang('GiftUnique', { title: uniqueGift.title, number: uniqueGift.number }),
-                  diamonds: confirmPrice?.currency === TON_CURRENCY_CODE
-                    ? formatTonAsText(lang, confirmPrice.amount)
-                    : formatDiamondsAsText(lang, confirmPrice.amount),
+                  diamonds: formatDiamondsAsText(lang, resellPrice.amount),
                   peer: getPeerTitle(lang, recipientPeer),
                 }, {
                   withNodes: true,

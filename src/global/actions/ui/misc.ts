@@ -12,7 +12,7 @@ import { IS_WAVE_TRANSFORM_SUPPORTED } from '../../../util/browser/windowEnviron
 import { getAllMultitabTokens, getCurrentTabId, reestablishMasterToSelf } from '../../../util/establishMultitabRole';
 import { getAllNotificationsCount } from '../../../util/folderManager';
 import { shouldShowErrorDialog } from '../../../util/getReadableErrorText';
-import { compact, unique } from '../../../util/iteratees';
+import { areSortedArraysEqual, compact, unique } from '../../../util/iteratees';
 import { getTranslationFn, refreshFromCache } from '../../../util/localization';
 import updateIcon from '../../../util/updateIcon';
 import { setPageTitle, setPageTitleInstant } from '../../../util/updatePageTitle';
@@ -34,6 +34,7 @@ import {
   selectIsChatWithBot,
   selectIsChatWithSelf,
   selectIsCurrentUserPremium,
+  selectIsPeerPaidMessagesStarsUnknown,
   selectIsTrustedBot,
   selectPeerPaidMessagesDiamonds,
   selectSender,
@@ -335,11 +336,14 @@ addActionHandler('reorderStickerSets', (global, actions, payload): ActionReturnT
 
 addActionHandler('showAllowedMessageTypesNotification', (global, actions, payload): ActionReturnType => {
   const { chatId, messageListType, tabId = getCurrentTabId() } = payload;
+  const localId = `allowedMessageTypes-${chatId}`;
 
-  const paidMessagesDiamonds = selectPeerPaidMessagesDiamonds(global, chatId);
+  const isPaidChat = Boolean(selectPeerPaidMessagesDiamonds(global, chatId))
+    || selectIsPeerPaidMessagesStarsUnknown(global, chatId);
 
-  if (paidMessagesDiamonds && messageListType === 'scheduled') {
+  if (isPaidChat && messageListType === 'scheduled') {
     actions.showNotification({
+      localId,
       message: {
         key: 'DescriptionScheduledPaidMessagesNotAllowed',
       },
@@ -372,6 +376,7 @@ addActionHandler('showAllowedMessageTypesNotification', (global, actions, payloa
 
   if (!allowedContent.length) {
     actions.showNotification({
+      localId,
       message: {
         key: 'ChatSendNotAllowedText',
         options: { withNodes: true, withMarkdown: true, renderTextFilters: ['br', 'links'] },
@@ -384,6 +389,7 @@ addActionHandler('showAllowedMessageTypesNotification', (global, actions, payloa
   const allowedContentString = lang.conjunction(allowedContent);
 
   actions.showNotification({
+    localId,
     message: {
       key: 'ChatSendAllowedContentText',
       variables: {
@@ -672,12 +678,17 @@ addActionHandler('closeCustomEmojiSets', (global, actions, payload): ActionRetur
 addActionHandler('updateLastRenderedCustomEmojis', (global, actions, payload): ActionReturnType => {
   const { ids } = payload;
   const { lastRendered } = global.customEmojis;
+  const updatedLastRendered = unique([...lastRendered, ...ids]).slice(0, GLOBAL_STATE_CACHE_CUSTOM_EMOJI_LIMIT);
+
+  if (areSortedArraysEqual(lastRendered, updatedLastRendered)) {
+    return undefined;
+  }
 
   return {
     ...global,
     customEmojis: {
       ...global.customEmojis,
-      lastRendered: unique([...lastRendered, ...ids]).slice(0, GLOBAL_STATE_CACHE_CUSTOM_EMOJI_LIMIT),
+      lastRendered: updatedLastRendered,
     },
   };
 });

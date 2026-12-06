@@ -45,13 +45,14 @@ import { GIF_MIME_TYPE,
   SUPPORTED_AUDIO_CONTENT_TYPES,
   SUPPORTED_PHOTO_CONTENT_TYPES,
   SUPPORTED_VIDEO_CONTENT_TYPES,
-  TON_CURRENCY_CODE } from '../../../config';
+  VIDEO_PROCESSING_PROGRESS_SHARE } from '../../../config';
 import { revokeAttachmentUrls } from '../../../util/attachments';
 import { ensureProtocol } from '../../../util/browser/url';
 import { IS_IOS } from '../../../util/browser/windowEnvironment';
 import buildUploadingMedia from '../../../util/buildUploadingMedia';
 import { copyTextToClipboardFromPromise } from '../../../util/clipboard';
 import { isDeepLink } from '../../../util/deepLinkParser';
+import { isUserId } from '../../../util/entities/ids';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import generateUniqueId from '../../../util/generateUniqueId';
 import {
@@ -72,7 +73,9 @@ import { getServerTime } from '../../../util/serverTime';
 import { cancelVideoAttachmentProcessing, processVideoAttachment } from '../../../util/videoProcessingQueue';
 import { callApi, cancelApiProgress } from '../../../api/gramjs';
 import {
+  checkRichListItem,
   getIsSavedDialog,
+  getOutgoingMessagesCount,
   getUserFullName,
   groupMessageIdsByThreadId,
   isChatChannel,
@@ -87,14 +90,14 @@ import {
   runForFocusedTabs,
   splitMessagesForForwarding,
 } from '../../helpers';
-import { isChatAdmin } from '../../helpers/chats';
-import { isApiPeerChat, isApiPeerUser } from '../../helpers/peers';
+import { isApiPeerUser } from '../../helpers/peers';
 import {
   addActionHandler, getActions, getGlobal, getPromiseActions, setGlobal,
 } from '../../index';
 import { scheduleEphemeralExpiration } from '../../intervals';
 import {
   addChatMessagesById,
+  batchMessageStoreUpdates,
   clearMessageSummary,
   deleteSponsoredMessage,
   removeOutlyingList,
@@ -117,6 +120,7 @@ import {
   updatePeerFullInfo,
   updateQuickReplies,
   updateQuickReplyMessages,
+  updateRequestedAlbumKey,
   updateRequestedMessageTranslation,
   updateScheduledMessage,
   updateScheduledMessages,
@@ -160,8 +164,10 @@ import {
   selectIsCurrentUserFrozen,
   selectIsCurrentUserPremium,
   selectIsMonoforumAdmin,
+  selectIsPeerPaidMessagesStarsUnknown,
   selectLanguageCode,
   selectListedIds,
+  selectMessageAlbum,
   selectMessageIdsByGroupId,
   selectMessageReplyInfo,
   selectOutlyingListByMessageId,
@@ -214,6 +220,7 @@ type SendEphemeralMessagesParams = {
 };
 
 const AUTOLOGIN_TOKEN_KEY = 'autologin_token';
+const PAID_MESSAGE_PRICE_CHANGED_LOCAL_ID = 'paidMessagePriceChanged';
 
 const SECOND_IN_MS = 1000;
 // `setTimeout` overflows on delays over ~25 days, so long TTLs are awaited in day-long hops
@@ -223,9 +230,9 @@ const TTL_CLEANUP_DELAY_BUFFER = SECOND_IN_MS;
 const uploadProgressCallbacks = new Map<MessageKey, ApiOnProgress>();
 const processedVideoMessageKeys = new Set<MessageKey>();
 const VIDEO_PROCESSING_FAILED_ERROR = 'VIDEO_PROCESSING_FAILED';
-const VIDEO_PROCESSING_PROGRESS_SHARE = 0.33;
 
 const ttlCleanupTimersByChatId = new Map<string, { timer: number; expiresAt: number }>();
+const chatIdsWithPriceRefresh = new Set<string>();
 const audioForwardTokens = new Map<number, symbol>();
 // Latest preview request per thread, so a slower older response can't overwrite a newer one or a clear
 const webPagePreviewTokens = new Map<string, symbol>();
@@ -415,6 +422,54 @@ addActionHandler('loadMessage', async (global, actions, payload): Promise<void> 
   setGlobal(global);
 });
 
+let albumLoadQueue = Promise.resolve();
+
+addActionHandler('loadMessageAlbum', async (global, actions, payload): Promise<void> => {
+  const { chatId, messageId } = payload;
+  const chat = selectChat(global, chatId);
+  const groupedId = selectChatMessage(global, chatId, messageId)?.groupedId;
+  // A local album is still being sent, so the server has nothing to add
+  if (!chat || !groupedId || isLocalMessageId(messageId)) return;
+
+  // The mark stays in the state, so tabs share it and deleted items are not requested again
+  const albumKey = `${chatId}_${groupedId}`;
+  if (global.messages.requestedAlbumKeys?.[albumKey]) return;
+
+  global = updateRequestedAlbumKey(global, albumKey, true);
+  setGlobal(global);
+
+  const request = albumLoadQueue.then(() => {
+    // Incoming albums arrive item by item, so the siblings may be here by now
+    global = getGlobal();
+    const message = selectChatMessage(global, chatId, messageId);
+    if (!message || selectMessageAlbum(global, message)!.length > 1) return undefined;
+
+    return callApi('fetchMessages', {
+      chat,
+      threadId: MAIN_THREAD_ID,
+      // History starts below the offset, so the window covers the items on both sides of the message
+      offsetId: messageId + MAX_MEDIA_FILES_FOR_ALBUM,
+      limit: 2 * MAX_MEDIA_FILES_FOR_ALBUM - 1,
+    });
+  });
+  // A failed request must not stop the next ones
+  albumLoadQueue = request.then(() => undefined, () => undefined);
+
+  // A rejected request is cleaned up as an empty one
+  const result = await request.catch(() => undefined);
+  global = getGlobal();
+
+  if (!result) {
+    global = updateRequestedAlbumKey(global, albumKey, false);
+    setGlobal(global);
+    return;
+  }
+
+  const albumMessages = result.messages.filter((message) => message.groupedId === groupedId);
+  global = addChatMessagesById(global, chatId, buildCollectionByKey(albumMessages, 'id'));
+  setGlobal(global);
+});
+
 const richMessageLoads = new Map<string, Promise<void>>();
 
 addActionHandler('loadRichMessage', async (global, actions, payload): Promise<void> => {
@@ -519,23 +574,31 @@ addActionHandler('loadMessagesById', async (global, actions, payload): Promise<v
 });
 
 addActionHandler('sendMessage', async (global, actions, payload): Promise<void> => {
-  const { messageList, tabId = getCurrentTabId() } = payload;
+  const { messageList, noCurrentStoryReply, tabId = getCurrentTabId() } = payload;
 
   const { storyId, peerId: storyPeerId } = selectCurrentViewedStory(global, tabId);
-  const isStoryReply = Boolean(storyId && storyPeerId);
+  const storyReplyInfo = payload.storyReplyInfo || (!noCurrentStoryReply && storyId && storyPeerId ? {
+    type: 'story',
+    peerId: storyPeerId,
+    storyId,
+  } satisfies ApiInputStoryReplyInfo : undefined);
+  const isStoryReply = Boolean(storyReplyInfo);
 
   if (!messageList && !isStoryReply) {
     return;
   }
 
   let { chatId, threadId, type } = messageList || {};
-  if (isStoryReply) {
-    chatId = storyPeerId!;
+  if (storyReplyInfo) {
+    chatId = storyReplyInfo.peerId;
     threadId = MAIN_THREAD_ID;
     type = 'thread';
   }
 
-  payload = omit(payload, ['tabId']);
+  const { confirmedDiamonds, shouldSendForwards } = payload;
+  payload = omit(payload, [
+    'tabId', 'confirmedDiamonds', 'storyReplyInfo', 'shouldSendForwards', 'noCurrentStoryReply',
+  ]);
 
   if (type === 'scheduled' && !payload.scheduledAt) {
     global = updateTabState(global, {
@@ -548,10 +611,14 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
   const chat = selectChat(global, chatId!)!;
   const user = selectUser(global, chatId!);
   const draft = selectDraft(global, chatId!, threadId!);
-  const isForwarding = selectTabState(global, tabId).forwardMessages?.messageIds?.length;
+  const { forwardMessages } = selectTabState(global, tabId);
+  const hasQueuedForwards = !isStoryReply && forwardMessages.toChatId === chatId
+    && Boolean(forwardMessages.messageIds?.length);
+  const forwardedCount = shouldSendForwards && hasQueuedForwards ? forwardMessages.messageIds!.length : undefined;
+  const isForwarding = Boolean(forwardedCount);
 
-  const draftReplyInfo = !isForwarding && !isStoryReply ? draft?.replyInfo : undefined;
-  const draftSuggestedPostInfo = !isForwarding && !isStoryReply
+  const draftReplyInfo = !hasQueuedForwards && !isStoryReply ? draft?.replyInfo : undefined;
+  const draftSuggestedPostInfo = !hasQueuedForwards && !isStoryReply
     ? draft?.suggestedPostInfo : undefined;
 
   const ephemeralCommand = draftReplyInfo?.type !== 'ephemeral' && payload.text
@@ -609,12 +676,6 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
     return;
   }
 
-  const storyReplyInfo = isStoryReply ? {
-    type: 'story',
-    peerId: storyPeerId!,
-    storyId: storyId!,
-  } satisfies ApiInputStoryReplyInfo : undefined;
-
   const messageReplyInfo = selectMessageReplyInfo(global, chatId!, threadId!, draftReplyInfo);
 
   const replyInfo = storyReplyInfo || messageReplyInfo;
@@ -623,31 +684,44 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
   const lastMessageId = threadId === MAIN_THREAD_ID
     ? selectChatLastMessageId(global, chatId!) : threadInfo?.lastMessageId;
 
-  const messagePriceInDiamonds = await getPeerDiamondsForMessage(global, chatId!);
+  const peerStars = await getPeerDiamondsForMessage(global, chatId!);
+
+  if (peerStars && confirmedDiamonds === undefined) {
+    actions.requestPaidMessageConfirmation({
+      chatId: chatId!,
+      messagePriceInDiamonds: peerStars,
+      messagesCount: getOutgoingMessagesCount({
+        attachmentsCount: payload.attachments?.length,
+        hasText: Boolean(payload.text || payload.richMessage),
+        isGrouped: payload.shouldGroupMessages,
+        forwardedCount,
+      }),
+      onConfirm: {
+        action: 'sendMessage',
+        payload: {
+          ...payload, storyReplyInfo, shouldSendForwards, noCurrentStoryReply: true,
+        },
+      },
+      tabId,
+    });
+    return;
+  }
+
+  const messagePriceInDiamonds = getStarsToPay(peerStars, confirmedDiamonds);
 
   const suggestedPostPrice = draftSuggestedPostInfo?.price;
+  if (suggestedPostPrice && suggestedPostPrice.currency !== STARS_CURRENCY_CODE) return;
   if (suggestedPostPrice?.amount && !draftReplyInfo) {
-    if (suggestedPostPrice.currency === STARS_CURRENCY_CODE) {
-      const currentBalance = global.stars?.balance?.amount || 0;
+    const currentBalance = global.stars?.balance?.amount || 0;
 
-      if (suggestedPostPrice.amount > currentBalance) {
-        actions.openDiamondsBalanceModal({
-          topup: {
-            balanceNeeded: suggestedPostPrice.amount,
-          },
-          tabId,
-        });
-        return;
-      }
-    } else {
-      const currentTonBalance = global.ton?.balance?.amount || 0n;
-      if (suggestedPostPrice.amount > currentTonBalance) {
-        actions.openDiamondsBalanceModal({
-          currency: TON_CURRENCY_CODE,
-          tabId,
-        });
-        return;
-      }
+    if (suggestedPostPrice.amount > currentBalance) {
+      actions.openDiamondsBalanceModal({
+        topup: {
+          balanceNeeded: suggestedPostPrice.amount,
+        },
+        tabId,
+      });
+      return;
     }
   }
 
@@ -841,8 +915,7 @@ addActionHandler('sendMessage', async (global, actions, payload): Promise<void> 
       localMessages.push(...localForwards);
     }
   }
-  global = getGlobal();
-  if (localMessages?.length) sendMessagesWithNotification(global, localMessages);
+  if (localMessages?.length) sendMessagesWithNotification(localMessages);
 });
 
 addActionHandler('sendInviteMessages', async (global, actions, payload): Promise<void> => {
@@ -1851,6 +1924,34 @@ addActionHandler('toggleTodoCompleted', (global, actions, payload): ActionReturn
 
   callApi('toggleTodoCompleted', { chat, messageId: message.id, completedIds, incompletedIds });
 });
+addActionHandler('toggleRichMessageListItem', (global, actions, payload): ActionReturnType => {
+  const {
+    chatId, messageId, isScheduled, item, isChecked,
+  } = payload;
+  const chat = selectChat(global, chatId);
+  const message = isScheduled
+    ? selectScheduledMessage(global, chatId, messageId)
+    : selectChatMessage(global, chatId, messageId);
+  const richMessage = message?.content.richMessage;
+  if (!chat || !message || !richMessage || richMessage.isPart) return;
+
+  const blocks = checkRichListItem(richMessage.blocks, item, isChecked);
+  // Update locally first, as API updates are throttled and the next click must see this one
+  const messageUpdate = { content: { ...message.content, richMessage: { ...richMessage, blocks } } };
+  global = isScheduled
+    ? updateScheduledMessage(global, chatId, messageId, messageUpdate)
+    : updateChatMessage(global, chatId, messageId, messageUpdate);
+  setGlobal(global);
+
+  void callApi('editMessage', {
+    chat,
+    message,
+    text: '',
+    richMessage: { blocks, isRtl: richMessage.isRtl },
+    isAppliedLocally: true,
+  });
+});
+
 addActionHandler('appendTodoList', (global, actions, payload): ActionReturnType => {
   const {
     chatId, items, messageId,
@@ -2176,6 +2277,7 @@ async function executeForwardMessages(global: GlobalState, sendParams: SendMessa
       scheduleRepeatPeriod,
       sendAs,
       lastMessageId,
+      messagePriceInDiamonds,
     };
 
     await sendMessageOrReduceLocal(global, params, localMessages);
@@ -2447,25 +2549,37 @@ export async function getPeerDiamondsForMessage<T extends GlobalState>(
   global: T,
   peerId: string,
 ): Promise<number | undefined> {
-  const peer = selectPeer(global, peerId);
-  if (!peer) return undefined;
-
-  if (isApiPeerChat(peer)) {
-    if (isChatAdmin(peer) || selectIsMonoforumAdmin(global, peerId)) {
-      return undefined;
-    }
-    return peer.paidMessagesDiamonds;
+  if (!selectIsPeerPaidMessagesStarsUnknown(global, peerId)) {
+    return selectPeerPaidMessagesDiamonds(global, peerId);
   }
 
-  if (!peer?.paidMessagesDiamonds) return undefined;
+  return callApi('fetchPaidMessagesDiamondsAmount', selectUser(global, peerId)!);
+}
 
-  const fullInfo = selectUserFullInfo(global, peer.id);
-  if (fullInfo) {
-    return fullInfo.paidMessagesDiamonds;
+export function getStarsToPay(peerStars: number | undefined, confirmedDiamonds = 0) {
+  return Math.min(peerStars || 0, confirmedDiamonds) || undefined;
+}
+
+export function handlePaidMessageSendError<T extends GlobalState>(
+  global: T, actions: RequiredGlobalActions, chatId: string, error: string,
+) {
+  if (!error.startsWith('ALLOW_PAYMENT_REQUIRED_') || chatIdsWithPriceRefresh.has(chatId)) return;
+
+  chatIdsWithPriceRefresh.add(chatId);
+  onTickEnd(() => chatIdsWithPriceRefresh.delete(chatId));
+
+  if (isUserId(chatId)) {
+    actions.loadFullUser({ userId: chatId });
+  } else {
+    actions.loadFullChat({ chatId, force: true });
   }
-
-  const result = await callApi('fetchPaidMessagesDiamondsAmount', peer);
-  return result;
+  Object.values(global.byTabId).forEach(({ id: tabId }) => {
+    actions.showNotification({
+      localId: PAID_MESSAGE_PRICE_CHANGED_LOCAL_ID,
+      message: { key: 'PaidMessagePriceChanged' },
+      tabId,
+    });
+  });
 }
 
 async function sendMessageOrReduceLocal<T extends GlobalState>(
@@ -2809,13 +2923,9 @@ function cancelMessageUpload(message: ApiMessage) {
   if (progressCallback) cancelApiProgress(progressCallback);
 }
 
-async function sendMessagesWithNotification<T extends GlobalState>(
-  global: T,
-  allSendParams: SendMessageParams[],
-) {
-  const chat = allSendParams[0]?.chat;
-  if (!chat || !allSendParams.length) return;
-  const diamondsForOneMessage = await getPeerDiamondsForMessage(global, chat.id);
+function sendMessagesWithNotification(allSendParams: SendMessageParams[]) {
+  if (!allSendParams[0]?.chat) return;
+  const diamondsForOneMessage = allSendParams[0].messagePriceInDiamonds;
   const sendParams = allSendParams.filter((params) => {
     if (!params.localMessage || hasLocalMessage(params)) return true;
     clearProcessedVideoProgress(getMessageKey(params.localMessage));
@@ -3182,27 +3292,17 @@ addActionHandler('approveSuggestedPost', async (global, actions, payload): Promi
   const isAdmin = selectIsMonoforumAdmin(global, chatId);
 
   const price = message?.suggestedPostInfo?.price;
+  if (price && price.currency !== STARS_CURRENCY_CODE) return;
   if (!isAdmin && price?.amount) {
-    if (price.currency === STARS_CURRENCY_CODE) {
-      const currentBalance = global.stars?.balance?.amount || 0;
-      if (price.amount > currentBalance) {
-        actions.openDiamondsBalanceModal({
-          topup: {
-            balanceNeeded: price.amount,
-          },
-          tabId,
-        });
-        return;
-      }
-    } else {
-      const currentTonBalance = global.ton?.balance?.amount || 0n;
-      if (price.amount > currentTonBalance) {
-        actions.openDiamondsBalanceModal({
-          currency: TON_CURRENCY_CODE,
-          tabId,
-        });
-        return;
-      }
+    const currentBalance = global.stars?.balance?.amount || 0;
+    if (price.amount > currentBalance) {
+      actions.openDiamondsBalanceModal({
+        topup: {
+          balanceNeeded: price.amount,
+        },
+        tabId,
+      });
+      return;
     }
   }
 
@@ -3680,6 +3780,7 @@ addActionHandler('forwardToMultipleChats', (global, actions, payload): ActionRet
     : undefined;
 
   if (!fromChat || !messages?.length) {
+    actions.exitForwardMode({ tabId });
     return;
   }
 
@@ -3687,6 +3788,15 @@ addActionHandler('forwardToMultipleChats', (global, actions, payload): ActionRet
   const forwardableRealMessages = realMessages.filter((message) => selectCanForwardMessage(global, message));
 
   if (!forwardableRealMessages.length && !serviceMessages.length) {
+    actions.exitForwardMode({ tabId });
+    return;
+  }
+
+  const hasUnconfirmedPrice = targets.some(({ chatId, confirmedDiamonds = 0 }) => (
+    (selectPeerPaidMessagesDiamonds(global, chatId) || 0) > confirmedDiamonds
+  ));
+  if (hasUnconfirmedPrice) {
+    actions.showNotification({ message: { key: 'PaidMessagePriceChanged' }, tabId });
     return;
   }
 
@@ -3709,14 +3819,24 @@ addActionHandler('forwardToMultipleChats', (global, actions, payload): ActionRet
     });
   }
 
-  global = updateTabState(global, {
-    forwardMessages: {},
-    isShareMessageModalShown: false,
-  }, tabId);
+  actions.showNotification({
+    message: {
+      key: 'FwdMessagesToChats',
+      variables: { count: targets.length },
+      options: {
+        pluralValue: targets.length,
+        withNodes: true,
+        withMarkdown: true,
+        renderTextFilters: ['br', 'links'],
+      },
+    },
+    tabId,
+  });
 
+  actions.exitForwardMode({ tabId });
   actions.exitMessageSelectMode({ tabId });
 
-  return global;
+  return undefined;
 });
 
 addActionHandler('forwardStory', (global, actions, payload): ActionReturnType => {
@@ -3766,7 +3886,7 @@ addActionHandler('forwardAudio', async (global, actions, payload): Promise<void>
   const forwardToken = Symbol('audioForward');
   audioForwardTokens.set(tabId, forwardToken);
 
-  const messagePriceInDiamonds = await getPeerDiamondsForMessage(global, toChatId);
+  const peerStars = await getPeerDiamondsForMessage(global, toChatId);
 
   global = getGlobal();
   if (audioForwardTokens.get(tabId) !== forwardToken) {
@@ -3787,25 +3907,18 @@ addActionHandler('forwardAudio', async (global, actions, payload): Promise<void>
     return;
   }
 
-  if (messagePriceInDiamonds) {
-    const shouldAutoApprove = global.settings.byKey.shouldPaidMessageAutoApprove;
-    if (messagePriceInDiamonds !== confirmedDiamonds && !shouldAutoApprove) {
-      global = updateTabState(global, {
-        forwardMessages: {
-          ...selectTabState(global, tabId).forwardMessages,
-          audioPendingSend: { toChatId, toThreadId, stars: messagePriceInDiamonds },
-        },
-      }, tabId);
-      setGlobal(global);
-      return;
-    }
-
-    const diamondsBalance = global.stars?.balance?.amount || 0;
-    if (messagePriceInDiamonds > diamondsBalance) {
-      actions.openDiamondsBalanceModal({ topup: { balanceNeeded: messagePriceInDiamonds }, tabId });
-      return;
-    }
+  if (peerStars && confirmedDiamonds === undefined) {
+    actions.requestPaidMessageConfirmation({
+      chatId: toChatId,
+      messagePriceInDiamonds: peerStars,
+      messagesCount: 1,
+      onConfirm: { action: 'forwardAudio', payload: { toChatId, toThreadId } },
+      tabId,
+    });
+    return;
   }
+
+  const messagePriceInDiamonds = getStarsToPay(peerStars, confirmedDiamonds);
 
   const lastMessageId = selectChatLastMessageId(global, toChatId);
   const topicId = typeof toThreadId === 'number' && toThreadId !== MAIN_THREAD_ID ? toThreadId : undefined;
@@ -4021,15 +4134,18 @@ addActionHandler('loadMessageViews', async (global, actions, payload): Promise<v
   if (!result) return;
 
   global = getGlobal();
-  result.viewsInfo.forEach((update) => {
-    global = updateChatMessage(global, chatId, update.id, {
-      viewsCount: update.views,
-      forwardsCount: update.forwards,
-    }, true);
+  global = batchMessageStoreUpdates(global, (batchGlobal) => {
+    result.viewsInfo.forEach((update) => {
+      batchGlobal = updateChatMessage(batchGlobal, chatId, update.id, {
+        viewsCount: update.views,
+        forwardsCount: update.forwards,
+      }, true);
 
-    if (update.threadInfo) {
-      global = updateThreadInfo(global, update.threadInfo);
-    }
+      if (update.threadInfo) {
+        batchGlobal = updateThreadInfo(batchGlobal, update.threadInfo);
+      }
+    });
+    return batchGlobal;
   });
 
   setGlobal(global);

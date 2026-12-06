@@ -200,6 +200,7 @@ const GroupChatInfo = ({
             shouldRestoreHeight
             activeKey={messagesCount !== undefined ? 1 : 2}
             className="message-count-transition"
+            noHeavyAnimation
           >
             {messagesCount !== undefined
               ? lang('Messages', { count: messagesCount }, { pluralValue: messagesCount })

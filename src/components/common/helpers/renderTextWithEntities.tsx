@@ -3,8 +3,10 @@ import { getActions, getGlobal } from '../../../global';
 import type { ApiMessageEntity } from '../../../api/types';
 import type { ObserveFn } from '../../../hooks/useIntersectionObserver';
 import type { TextPart, ThreadId } from '../../../types';
+import type { PreviewEntity } from '../../../types/preview';
 import type { TextFilter } from './renderText';
 import { ApiMessageEntityTypes, MAIN_THREAD_ID } from '../../../api/types';
+import { PREVIEW_ICON_ENTITY_TYPE } from '../../../types/preview';
 
 import { isChatChannel } from '../../../global/helpers';
 import {
@@ -23,12 +25,13 @@ import MentionLink from '../../middle/message/MentionLink';
 import CodeBlock from '../code/CodeBlock';
 import CustomEmoji from '../CustomEmoji';
 import FormattedDate from '../FormattedDate';
+import Icon from '../icons/Icon';
 import Blockquote from '../quote/Blockquote';
 import SafeLink from '../SafeLink';
 import Spoiler from '../spoiler/Spoiler';
 
 interface IOrganizedEntity {
-  entity: ApiMessageEntity;
+  entity: PreviewEntity;
   organizedIndexes: Set<number>;
   nestedEntities: IOrganizedEntity[];
 }
@@ -55,7 +58,7 @@ export function renderTextWithEntities({
   maxTimestamp,
 }: {
   text: string;
-  entities?: ApiMessageEntity[];
+  entities?: PreviewEntity[];
   emojiSize?: number;
   shouldRenderAsHtml?: boolean;
   containerId?: string;
@@ -264,7 +267,7 @@ function renderMessagePart({
 }
 
 // Organize entities in a tree-like structure to better represent how the text will be displayed
-function organizeEntities(entities: ApiMessageEntity[]) {
+function organizeEntities(entities: PreviewEntity[]) {
   const organizedEntityIndexes = new Set<number>();
   const organizedEntities: IOrganizedEntity[] = [];
 
@@ -287,9 +290,9 @@ function organizeEntities(entities: ApiMessageEntity[]) {
 }
 
 function organizeEntity(
-  entity: ApiMessageEntity,
+  entity: PreviewEntity,
   index: number,
-  entities: ApiMessageEntity[],
+  entities: PreviewEntity[],
   organizedEntityIndexes: Set<number>,
 ): IOrganizedEntity | undefined {
   const { offset, length } = entity;
@@ -358,7 +361,7 @@ function processEntity({
   threadId,
   maxTimestamp,
 }: {
-  entity: ApiMessageEntity;
+  entity: PreviewEntity;
   entityContent: TextPart;
   nestedEntityContent: TextPart[];
   containerId?: string;
@@ -421,6 +424,18 @@ function processEntity({
       return (
         <FormattedDate sourceText={entityText} entity={entity} asPreview>{text}</FormattedDate>
       );
+    }
+
+    if (entity.type === ApiMessageEntityTypes.Italic) {
+      return <em data-entity-type={entity.type}>{text}</em>;
+    }
+
+    if (entity.type === ApiMessageEntityTypes.Underline) {
+      return <ins data-entity-type={entity.type}>{text}</ins>;
+    }
+
+    if (entity.type === PREVIEW_ICON_ENTITY_TYPE) {
+      return <Icon name={entity.icon} className="in-text-icon" />;
     }
 
     return text;
@@ -622,7 +637,7 @@ function processEntity({
 }
 
 function processEntityAsHtml(
-  entity: ApiMessageEntity,
+  entity: PreviewEntity,
   entityContent: TextPart,
   nestedEntityContent: TextPart[],
 ) {

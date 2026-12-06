@@ -25,11 +25,11 @@ export { default as GiftAuctionChangeRecipientModal } from '../components/modals
 export { default as DiamondGiftPriceDecreaseInfoModal } from '../components/modals/gift/DiamondGiftPriceDecreaseInfoModal';
 export { default as AboutDiamondGiftModal } from '../components/modals/gift/AboutDiamondGiftModal';
 export { default as GiftStatusInfoModal } from '../components/modals/gift/status/GiftStatusInfoModal';
-export { default as GiftWithdrawModal } from '../components/modals/gift/withdraw/GiftWithdrawModal';
 export { default as GiftTransferModal } from '../components/modals/gift/transfer/GiftTransferModal';
 export { default as GiftTransferConfirmModal } from '../components/modals/gift/transfer/GiftTransferConfirmModal';
 export { default as GiftDescriptionRemoveModal } from '../components/modals/gift/message/GiftDescriptionRemoveModal';
 export { default as GiftOfferAcceptModal } from '../components/modals/gift/offer/GiftOfferAcceptModal';
 export { default as ChatRefundModal } from '../components/modals/diamonds/chatRefund/ChatRefundModal';
 export { default as PriceConfirmModal } from '../components/modals/priceConfirm/PriceConfirmModal';
+export { default as PaidMessageConfirmModal } from '../components/modals/paidMessageConfirm/PaidMessageConfirmModal';
 export { default as ActiveGiftAuctionsModal } from '../components/modals/gift/auction/ActiveGiftAuctionsModal';

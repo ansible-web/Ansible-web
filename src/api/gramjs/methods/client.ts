@@ -57,6 +57,7 @@ import { processAndUpdateEntities, processMessageAndUpdateThreadInfo } from '../
 import {
   getDifference,
   init as initUpdatesManager,
+  processResponseUpdate,
   processUpdate,
   requestChannelDifference as requestChannelDifferenceFromUpdates,
   reset as resetUpdatesManager,
@@ -248,6 +249,7 @@ export async function invokeWithAccount<T extends GramJs.AnyRequest>(
       autoReconnect: false,
       connectionRetries: 1,
       requestRetries: 1,
+      noMediaPreconnect: true,
     },
   ) : client;
   const controller = new AbortController();
@@ -377,12 +379,11 @@ export async function invokeRequest<T extends GramJs.AnyRequest>(
     processAndUpdateEntities(result);
 
     if (DEBUG) {
-      // The streaming URL carries a secret
-      log('RESPONSE', request.className, request instanceof GramJs.toncenter.GetStreamingUrl ? '[hidden]' : result);
+      log('RESPONSE', request.className);
     }
 
     if (!shouldIgnoreUpdates && isResponseUpdate(result)) {
-      processUpdate(result);
+      processResponseUpdate(result);
     }
 
     return shouldReturnTrue ? result && true : result;

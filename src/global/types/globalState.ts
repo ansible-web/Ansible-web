@@ -48,8 +48,8 @@ import type {
   ApiSticker,
   ApiStickerSet,
   ApiStoryAlbum,
+  ApiStoryPostingCheck,
   ApiTimezone,
-  ApiTonAmount,
   ApiTopPeerCategory,
   ApiTranscription,
   ApiUpdateAuthorizationStateType,
@@ -64,8 +64,7 @@ import type {
   ApiWebPage,
   ApiWebSession,
 } from '../../api/types';
-import type {
-  AccountSettings,
+import type { AccountSettings,
   AttachmentCompression,
   BotAppPermissions,
   ChatListType,
@@ -78,12 +77,12 @@ import type {
   RepeatMode,
   ServiceNotification,
   SimilarBotsInfo,
+  StoryPostSettings,
   TextSummary,
   Thread,
   ThreadId,
   TopicsInfo,
-  WebPageMediaSize,
-} from '../../types';
+  WebPageMediaSize } from '../../types';
 import type { MediaEditorSettings } from '../../types/mediaEditor';
 import type { RegularLangFnParameters } from '../../util/localization';
 import type { SharedState } from './sharedState';
@@ -302,6 +301,8 @@ export type GlobalState = {
     sponsoredByChatId: Record<string, ApiSponsoredMessage>;
     pollById: Record<string, ApiMessagePoll>;
     webPageById: Record<string, ApiWebPage>;
+    // Albums of chat list previews that were requested once, keyed by `chatId` and `groupedId`. Not cached.
+    requestedAlbumKeys?: Record<string, true>;
   };
 
   stories: {
@@ -316,6 +317,9 @@ export type GlobalState = {
     };
     stealthMode: ApiStealthMode;
     albumsByPeerId: Record<string, ApiStoryAlbum[]>;
+    postingCheckByPeerId?: Record<string, { check: ApiStoryPostingCheck; date: number }>;
+    blockedIds?: string[];
+    chatsToPostIds?: string[];
   };
 
   groupCalls: {
@@ -503,6 +507,7 @@ export type GlobalState = {
     botVerificationShownPeerIds: string[];
     accountDaysTtl: number;
     passkeys?: ApiPasskey[];
+    storyPostSettings?: StoryPostSettings;
   };
 
   transcriptions: Record<string, ApiTranscription>;
@@ -532,10 +537,6 @@ export type GlobalState = {
     balance: ApiDiamondsAmount;
     history: DiamondsTransactionHistory;
     subscriptions?: DiamondsSubscriptions;
-  };
-  ton?: {
-    balance: ApiTonAmount;
-    history: DiamondsTransactionHistory;
   };
 
   // Against USD

@@ -22,6 +22,7 @@ import type {
 } from './chats';
 import type { ApiDiamondGiftAuctionUserState, ApiTypeCurrencyAmount, ApiTypeDiamondGiftAuctionState } from './diamonds';
 import type {
+  ApiChatTopicsState,
   ApiFormattedText,
   ApiMediaExtendedPreview,
   ApiMessage,
@@ -998,6 +999,7 @@ export type ApiUpdateEntities = {
   threadInfos?: ApiThreadInfo[];
   polls?: ApiMessagePoll[];
   webPages?: ApiWebPage[];
+  topics?: ApiChatTopicsState[];
 };
 
 export type ApiUpdatePaidReactionPrivacy = {

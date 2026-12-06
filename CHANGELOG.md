@@ -10,6 +10,14 @@ Authors.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.4.4] - Unreleased
+
+- Integrate Telegram Web A 13.0.4 through `f67802b364` (API layer 234).
+- Add story publishing and local drafts, the optional Glass Effect, unread chat
+  folders, bot invitations and rich checklist updates.
+- Keep gift sales and the account balance in Diamonds. Remove TON balance requests,
+  wallet RPCs and the TON balance link.
+
 ## [0.4.3] - Unreleased
 
 - Integrate Telegram Web A 13.0.2 through `4566a14adb` (API layer 233).

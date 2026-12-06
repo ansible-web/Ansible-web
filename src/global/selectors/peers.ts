@@ -85,6 +85,10 @@ export function selectPeerPaidMessagesDiamonds<T extends GlobalState>(
   return chat.paidMessagesDiamonds;
 }
 
+export function selectIsPeerPaidMessagesStarsUnknown<T extends GlobalState>(global: T, peerId: string) {
+  return Boolean(selectUser(global, peerId)?.paidMessagesDiamonds && !selectUserFullInfo(global, peerId));
+}
+
 export function selectPeerHasProfileBackground<T extends GlobalState>(global: T, peerId: string) {
   const peer = selectPeer(global, peerId);
   if (!peer) return false;

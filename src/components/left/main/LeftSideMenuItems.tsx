@@ -186,6 +186,7 @@ const LeftSideMenuItems = ({
       <MenuItem
         icon="saved-messages"
         onClick={handleSelectSaved}
+        testId="main-menu-saved"
       >
         {lang('MenuSavedMessages')}
       </MenuItem>
@@ -220,6 +221,7 @@ const LeftSideMenuItems = ({
       <MenuItem
         icon="settings"
         onClick={onSelectSettings}
+        testId="main-menu-settings"
       >
         {lang('MenuSettings')}
       </MenuItem>

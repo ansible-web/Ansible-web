@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { GlobalState } from '../types';
 
+import { INITIAL_GLOBAL_STATE } from '../initialState';
 import { addBlockedUser, removeBlockedUser } from './settings';
 
 vi.mock('../selectors/sharedState', () => ({ selectSharedSettings: vi.fn() }));
@@ -16,8 +17,12 @@ vi.mock('./users', () => ({
   }),
 }));
 
-function fixture(ids: string[] = [], totalCount = ids.length, isBlocked?: boolean) {
-  return { blocked: { ids, totalCount }, users: { fullInfoById: { p: { isBlocked } } } } as GlobalState;
+function fixture(ids: string[] = [], totalCount = ids.length, isBlocked?: boolean): GlobalState {
+  return {
+    ...INITIAL_GLOBAL_STATE,
+    blocked: { ...INITIAL_GLOBAL_STATE.blocked, ids, totalCount },
+    users: { ...INITIAL_GLOBAL_STATE.users, fullInfoById: { p: { isBlocked } } },
+  } satisfies GlobalState;
 }
 
 describe('blocked peer state is idempotent across response and update delivery', () => {

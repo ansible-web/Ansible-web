@@ -40,7 +40,6 @@ import './ui/musicPicker';
 import './ui/diamonds';
 import './ui/reactions';
 import './ui/stories';
-import './ui/statistics';
 import './apiUpdaters/initial';
 import './apiUpdaters/chats';
 import './apiUpdaters/messages';

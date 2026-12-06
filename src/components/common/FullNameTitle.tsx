@@ -164,6 +164,7 @@ const FullNameTitle = ({
               name="slideFade"
               direction={-1}
               shouldCleanup
+              noHeavyAnimation
             >
               <GiftEffectWrapper
                 withSparkles={emojiStatus.type === 'collectible'}
@@ -174,6 +175,7 @@ const FullNameTitle = ({
                 <CustomEmoji
                   className={buildClassName('no-selection', !withStatusTextColor && styles.statusPrimaryColor)}
                   documentId={emojiStatus.documentId}
+                  testId="emoji-status"
                   size={emojiStatusSize}
                   loopLimit={!noLoopLimit ? EMOJI_STATUS_LOOP_LIMIT : undefined}
                   observeIntersectionForLoading={observeIntersection}

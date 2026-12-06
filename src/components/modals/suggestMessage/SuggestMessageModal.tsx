@@ -3,26 +3,23 @@ import {
 } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiDiamondsAmount, ApiDraft, ApiPeer, ApiTypeCurrencyAmount } from '../../../api/types';
+import type { ApiDiamondsAmount, ApiDraft, ApiTypeCurrencyAmount } from '../../../api/types';
 import type { TabState } from '../../../global/types';
 import { MAIN_THREAD_ID } from '../../../api/types';
 
 import {
   STARS_CURRENCY_CODE,
-  TON_CURRENCY_CODE,
 } from '../../../config';
 import { buildStarsAmount } from '../../../global/helpers/payments';
-import { selectIsMonoforumAdmin, selectPeer } from '../../../global/selectors';
+import { selectIsMonoforumAdmin } from '../../../global/selectors';
 import { selectDraft } from '../../../global/selectors/threads';
 import buildClassName from '../../../util/buildClassName';
 import { formatShortDuration } from '../../../util/dates/duration';
-import { formatTonFromNanos, parseTonPrefixToNanos } from '../../../util/formatCurrency';
 import { formatCalendarDate, secondsToDate } from '../../../util/localization/dateFormat';
 import {
   formatDiamondsAsIcon,
   formatDiamondsAsText,
-  formatTonAsIcon,
-  formatTonAsText } from '../../../util/localization/format';
+} from '../../../util/localization/format';
 import { getServerTime } from '../../../util/serverTime';
 
 import useFlag from '../../../hooks/useFlag';
@@ -43,13 +40,9 @@ export type OwnProps = {
 
 type StateProps = {
   diamondBalance?: ApiDiamondsAmount;
-  tonBalance?: bigint;
-  peer?: ApiPeer;
   currentDraft?: ApiDraft;
   maxDiamondsAmount: number;
   minDiamondsAmount: number;
-  tonMaxAmount: bigint;
-  tonMinAmount: bigint;
   ageMinSeconds: number;
   futureMin: number;
   futureMax: number;
@@ -62,13 +55,9 @@ const FUTURE_TIME_ADJUSTMENT = 1 * 60;
 const SuggestMessageModal = ({
   modal,
   diamondBalance,
-  tonBalance,
-  peer,
   currentDraft,
   maxDiamondsAmount,
   minDiamondsAmount,
-  tonMaxAmount,
-  tonMinAmount,
   ageMinSeconds,
   futureMin,
   futureMax,
@@ -81,11 +70,7 @@ const SuggestMessageModal = ({
   const currentReplyInfo = currentDraft?.replyInfo;
   const isInSuggestChangesMode = Boolean(currentReplyInfo);
 
-  // Kept as typed, so that a price in Grams turns into nanotons without a float in between
   const [amountText, setAmountText] = useState(() => formatPriceText(currentSuggestedPostInfo?.price));
-  const [selectedCurrency, setSelectedCurrency] = useState<ApiTypeCurrencyAmount['currency']>(
-    currentSuggestedPostInfo?.price?.currency || STARS_CURRENCY_CODE,
-  );
   const [scheduleDate, setScheduleDate] = useState<number | undefined>(
     currentSuggestedPostInfo?.scheduleDate
       ? currentSuggestedPostInfo.scheduleDate * 1000
@@ -94,7 +79,6 @@ const SuggestMessageModal = ({
 
   useEffect(() => {
     setAmountText(formatPriceText(currentSuggestedPostInfo?.price));
-    setSelectedCurrency(currentSuggestedPostInfo?.price?.currency || STARS_CURRENCY_CODE);
     setScheduleDate(currentSuggestedPostInfo?.scheduleDate
       ? currentSuggestedPostInfo.scheduleDate * 1000
       : undefined);
@@ -102,10 +86,8 @@ const SuggestMessageModal = ({
 
   const lang = useLang();
 
-  const isCurrencyDiamonds = selectedCurrency === STARS_CURRENCY_CODE;
   const starsAmount = Number(amountText) || 0;
-  const tonAmount = parseTonPrefixToNanos(amountText);
-  const hasAmount = isCurrencyDiamonds ? starsAmount > 0 : tonAmount > 0n;
+  const hasAmount = starsAmount > 0;
   const now = getServerTime();
   const minAt = (now + futureMin) * 1000;
   const maxAt = (now + futureMax) * 1000;
@@ -113,11 +95,6 @@ const SuggestMessageModal = ({
 
   const handleAmountChange = useLastCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-
-    if (!isCurrencyDiamonds) {
-      setAmountText(parseTonPrefixToNanos(value) > tonMaxAmount ? formatTonFromNanos(tonMaxAmount) : value);
-      return;
-    }
 
     const number = parseFloat(value);
     const result = value === '' || Number.isNaN(number) ? undefined
@@ -136,38 +113,23 @@ const SuggestMessageModal = ({
     closeCalendar();
   });
 
-  const isBelowMin = hasAmount && (isCurrencyDiamonds ? starsAmount < minDiamondsAmount : tonAmount < tonMinAmount);
+  const isUnsupportedPrice = Boolean(
+    currentSuggestedPostInfo?.price && currentSuggestedPostInfo.price.currency !== STARS_CURRENCY_CODE,
+  );
+  const isBelowMin = hasAmount && starsAmount < minDiamondsAmount;
 
   const handleOffer = useLastCallback(() => {
-    if (isBelowMin) {
+    if (isBelowMin || isUnsupportedPrice) {
       return;
     }
 
-    if (!isMonoforumAdmin) {
-      if (isCurrencyDiamonds) {
-        const currentBalance = diamondBalance?.amount || 0;
-
-        if (starsAmount > currentBalance) {
-          openDiamondsBalanceModal({
-            topup: {
-              balanceNeeded: starsAmount,
-            },
-          });
-          return;
-        }
-      } else {
-        const currentTonBalance = tonBalance || 0n;
-        if (tonAmount > currentTonBalance) {
-          openDiamondsBalanceModal({
-            currency: TON_CURRENCY_CODE,
-          });
-          return;
-        }
-      }
+    if (!isMonoforumAdmin && starsAmount > (diamondBalance?.amount || 0)) {
+      openDiamondsBalanceModal({ topup: { balanceNeeded: starsAmount } });
+      return;
     }
 
     updateDraftSuggestedPostInfo({
-      price: isCurrencyDiamonds ? buildStarsAmount(starsAmount) : { currency: TON_CURRENCY_CODE, amount: tonAmount },
+      price: buildStarsAmount(starsAmount),
       scheduleDate: scheduleDate
         ? Math.max(scheduleDate / 1000, getServerTime() + futureMin + FUTURE_TIME_ADJUSTMENT)
         : undefined,
@@ -189,10 +151,6 @@ const SuggestMessageModal = ({
     >
       <div className={styles.form}>
         <div className={styles.section}>
-          {/* Ansible: переключателя валют нет — у нас одни алмазы. Вторая
-              валюта (Gram, в девичестве TON) из продукта убрана, а кнопка с её
-              иконкой оставалась единственным местом, где она ещё попадалась на
-              глаза. */}
           <InputText
             label={lang('InputPlaceholderPrice')}
             className={buildClassName(styles.input)}
@@ -200,18 +158,14 @@ const SuggestMessageModal = ({
             onChange={handleAmountChange}
             inputMode="numeric"
             tabIndex={0}
-            teactExperimentControlled={isCurrencyDiamonds}
+            teactExperimentControlled
           />
           <div className={styles.description}>
             {isBelowMin
               ? lang('DescriptionSuggestedPostMinimumOffer', {
-                amount: isCurrencyDiamonds
-                  ? formatDiamondsAsText(lang, minDiamondsAmount)
-                  : formatTonAsText(lang, tonMinAmount) },
-              { withNodes: true, withMarkdown: true })
-              : isCurrencyDiamonds
-                ? lang('SuggestMessagePriceDescriptionDiamonds')
-                : lang('SuggestMessagePriceDescriptionGram')}
+                amount: formatDiamondsAsText(lang, minDiamondsAmount),
+              }, { withNodes: true, withMarkdown: true })
+              : lang('SuggestMessagePriceDescriptionDiamonds')}
           </div>
         </div>
 
@@ -257,14 +211,12 @@ const SuggestMessageModal = ({
         <Button
           className={styles.offerButton}
           onClick={handleOffer}
-          disabled={isBelowMin}
+          disabled={isBelowMin || isUnsupportedPrice}
           inline
         >
           {isInSuggestChangesMode ? lang('ButtonUpdateTerms')
             : hasAmount ? lang('ButtonOfferAmount', {
-              amount: isCurrencyDiamonds
-                ? formatDiamondsAsIcon(lang, starsAmount, { asFont: true })
-                : formatTonAsIcon(lang, tonAmount),
+              amount: formatDiamondsAsIcon(lang, starsAmount, { asFont: true }),
             }, {
               withNodes: true,
               withMarkdown: true,
@@ -278,13 +230,12 @@ const SuggestMessageModal = ({
 function formatPriceText(price?: ApiTypeCurrencyAmount) {
   if (!price?.amount) return '';
 
-  return price.currency === TON_CURRENCY_CODE ? formatTonFromNanos(price.amount) : String(price.amount);
+  return price.currency === STARS_CURRENCY_CODE ? String(price.amount) : '';
 }
 
 export default memo(withGlobal<OwnProps>(
   (global, { modal }): Complete<StateProps> => {
     const diamondBalance = global.stars?.balance;
-    const peer = modal ? selectPeer(global, modal.chatId) : undefined;
     const currentDraft = modal ? selectDraft(global, modal.chatId, MAIN_THREAD_ID) : undefined;
 
     const { appConfig } = global;
@@ -294,20 +245,13 @@ export default memo(withGlobal<OwnProps>(
     const futureMin = appConfig.diamondsSuggestedPostFutureMin;
     const futureMax = appConfig.diamondsSuggestedPostFutureMax;
 
-    const tonMaxAmount = appConfig.tonSuggestedPostAmountMax;
-    const tonMinAmount = appConfig.tonSuggestedPostAmountMin;
-
     const isMonoforumAdmin = modal ? selectIsMonoforumAdmin(global, modal.chatId) : false;
 
     return {
-      peer,
       diamondBalance,
-      tonBalance: global.ton?.balance?.amount,
       currentDraft,
       maxDiamondsAmount,
       minDiamondsAmount,
-      tonMaxAmount,
-      tonMinAmount,
       ageMinSeconds,
       futureMin,
       futureMax,

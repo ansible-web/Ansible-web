@@ -63,26 +63,27 @@ class AnsibleClient {
   }
 
   async loadScenario(scenario = 'default'): Promise<void> {
-    try {
-      const invokeMiddleware = await import(/* @vite-ignore */ `./__invokeMiddlewares__/${scenario}`);
+    const scenarios = import.meta.glob<MockTypes>('./__mocks__/**/*.json', { import: 'default' });
+    const middleware = import.meta.glob<NonNullable<AnsibleClient['invokeMiddleware']>>(
+      './__invokeMiddlewares__/**/*.ts', { import: 'default' },
+    );
+    const files = import.meta.glob<string>('./__data__/*', { query: '?url', import: 'default' });
 
-      this.invokeMiddleware = invokeMiddleware.default;
-    } catch (e) {
-      // Ignore and use the default logic
-    }
-    return import(`./__mocks__/${scenario}.json`).then(async (mockData) => {
-      this.mockData = mockData as MockTypes;
-      await Promise.all(this.mockData.documents.map(async (l, i) => {
-        const response = await import(/* @vite-ignore */ `./__data__/${l.url}`).then((module) => fetch(module.default));
-        const bytes = await response.arrayBuffer();
-        this.mockData.documents[i].size = BigInt(bytes.byteLength);
-        this.mockData.documents[i].bytes = new Uint8Array(bytes);
-      }));
+    const load = scenarios[`./__mocks__/${scenario}.json`] || scenarios['./__mocks__/default.json'];
+    this.invokeMiddleware = await middleware[`./__invokeMiddlewares__/${scenario}.ts`]?.();
+    this.mockData = structuredClone(await load());
+    await Promise.all(this.mockData.documents.map(async (document) => {
+      const url = await files[`./__data__/${document.url}`]();
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Mock document unavailable: ${document.url}`);
+      const bytes = await response.arrayBuffer();
+      document.size = BigInt(bytes.byteLength);
+      document.bytes = new Uint8Array(bytes);
+    }));
 
-      this.callbacks.forEach(({ eventBuilder, callback }) => (callback(
-        eventBuilder.build(new UpdateConnectionState(UpdateConnectionState.connected)),
-      )));
-    }).catch(() => this.loadScenario());
+    this.callbacks.forEach(({ eventBuilder, callback }) => callback(
+      eventBuilder.build(new UpdateConnectionState(UpdateConnectionState.connected)),
+    ));
   }
 
   fireUpdate(update: Api.TypeUpdate) {

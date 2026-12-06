@@ -14,6 +14,7 @@ import trapFocus from '../../util/trapFocus';
 import useContextMenuHandlers from '../../hooks/useContextMenuHandlers';
 import useFrozenProps from '../../hooks/useFrozenProps';
 import useHistoryBack from '../../hooks/useHistoryBack';
+import useIsDarkModal from '../../hooks/useIsDarkModal';
 import useLang from '../../hooks/useLang';
 import useLastCallback from '../../hooks/useLastCallback';
 import useLayoutEffectWithPrevDeps from '../../hooks/useLayoutEffectWithPrevDeps';
@@ -54,7 +55,6 @@ export type OwnProps = {
   moreMenuItems?: TeactNode;
   headerRightToolBar?: TeactNode;
   withBalanceBar?: boolean;
-  currencyInBalanceBar?: 'TON' | 'XTR';
   isCondensedHeader?: boolean;
   noFreezeOnClose?: boolean;
   onClose: NoneToVoidFunction;
@@ -84,6 +84,8 @@ const Modal = (props: OwnProps) => {
     onCloseAnimationEnd,
   });
 
+  const isDark = useIsDarkModal(isOpen);
+
   const shouldFreeze = !noFreezeOnClose && !isOpen;
   const {
     title,
@@ -107,7 +109,6 @@ const Modal = (props: OwnProps) => {
     headerRightToolBar: headerToolBar,
     withBalanceBar,
     isCondensedHeader,
-    currencyInBalanceBar = 'XTR',
   } = useFrozenProps(props, shouldFreeze);
 
   const localDialogRef = useRef<HTMLDivElement>();
@@ -264,6 +265,7 @@ const Modal = (props: OwnProps) => {
   const fullClassName = buildClassName(
     'Modal',
     className,
+    isDark && 'component-theme-dark',
     noBackdrop && 'transparent-backdrop',
     isSlim && 'slim',
     isLowStackPriority && 'low-priority',
@@ -283,7 +285,6 @@ const Modal = (props: OwnProps) => {
           {withBalanceBar && (
             <ModalDiamondBalanceBar
               isModalOpen={isOpen}
-              currency={currencyInBalanceBar}
             />
           )}
           <div className={modalDialogClassName} ref={actualDialogRef} style={dialogStyle}>

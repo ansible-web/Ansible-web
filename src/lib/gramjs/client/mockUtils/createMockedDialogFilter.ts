@@ -17,6 +17,7 @@ export default function createMockedDialogFilter(id: number, mockData: MockTypes
 
   return new Api.DialogFilter({
     ...rest,
+    title: new Api.TextWithEntities({ text: dialogFilter.title, entities: [] }),
     id,
     includePeers: includePeerIds.map((peer) => createMockedTypeInputPeer(peer, mockData)),
     pinnedPeers: pinnedPeerIds.map((peer) => createMockedTypeInputPeer(peer, mockData)),

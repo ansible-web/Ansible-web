@@ -23,7 +23,7 @@ import DiamondIcon from '../../common/icons/DiamondIcon';
 import ChatExtra from '../../common/profile/ChatExtra';
 import ProfileInfo from '../../common/profile/ProfileInfo';
 import Island from '../../gili/layout/Island';
-import ListItem from '../../ui/ListItem';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 
 import styles from './SettingsMain.module.scss';
 
@@ -98,153 +98,124 @@ const SettingsMain = ({
       <div className={styles.menuSection}>
 
         <Island>
-          <ListItem
-            icon="account-filled"
-            iconBg="blue"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="account-filled" color="blue" />}
+            title={lang('SettingsAccount')}
+            subtitle={lang('SettingsAccountDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.EditProfile })}
-          >
-            <span className="title">{lang('SettingsAccount')}</span>
-            <span className="subtitle">{lang('SettingsAccountDesc')}</span>
-          </ListItem>
+            testId="settings-account"
+          />
 
-          <ListItem
-            icon="settings-filled"
-            iconBg="orange"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="settings-filled" color="orange" />}
+            title={lang('AnsibleGeneralSettingsViewController')}
+            subtitle={lang('SettingsGeneralDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.General })}
-          >
-            <span className="title">{lang('AnsibleGeneralSettingsViewController')}</span>
-            <span className="subtitle">{lang('SettingsGeneralDesc')}</span>
-          </ListItem>
+            testId="settings-general"
+          />
 
-          <ListItem
-            icon="notifications-filled"
-            iconBg="red"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="notifications-filled" color="red" />}
+            title={lang('Notifications')}
+            subtitle={lang('SettingsNotificationsDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Notifications })}
-          >
-            <span className="title">{lang('Notifications')}</span>
-            <span className="subtitle">{lang('SettingsNotificationsDesc')}</span>
-          </ListItem>
+            testId="settings-notifications"
+          />
 
-          <ListItem
-            icon="lock-filled"
-            iconBg="gray"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="lock-filled" color="gray" />}
+            title={lang('PrivacySettings')}
+            subtitle={lang('SettingsPrivacyDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Privacy })}
-          >
-            <span className="title">{lang('PrivacySettings')}</span>
-            <span className="subtitle">{lang('SettingsPrivacyDesc')}</span>
-          </ListItem>
+            testId="settings-privacy"
+          />
 
-          <ListItem
-            icon="piechart-filled"
-            iconBg="green"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="piechart-filled" color="green" />}
+            title={lang('DataSettings')}
+            subtitle={lang('SettingsDataDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.DataStorage })}
-          >
-            <span className="title">{lang('DataSettings')}</span>
-            <span className="subtitle">{lang('SettingsDataDesc')}</span>
-          </ListItem>
+            testId="settings-data"
+          />
 
-          <ListItem
-            icon="folder-filled"
-            iconBg="blue"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="folder-filled" color="blue" />}
+            title={lang('Filters')}
+            subtitle={lang('SettingsFoldersDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Folders })}
-          >
-            <span className="title">{lang('Filters')}</span>
-            <span className="subtitle">{lang('SettingsFoldersDesc')}</span>
-          </ListItem>
+            testId="settings-folders"
+          />
 
-          <ListItem
-            icon="animations-filled"
-            iconBg="purple"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="animations-filled" color="purple" />}
+            title={lang('MenuAnimations')}
+            subtitle={lang('SettingsPerformanceDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Performance })}
-          >
-            <span className="title">{lang('MenuAnimations')}</span>
-            <span className="subtitle">{lang('SettingsPerformanceDesc')}</span>
-          </ListItem>
+            testId="settings-animations"
+          />
 
-          <ListItem
-            icon="smile-filled"
-            iconBg="pink"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="smile-filled" color="pink" />}
+            title={lang('MenuStickers')}
+            subtitle={lang('SettingsStickersDesc')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Stickers })}
-          >
-            <span className="title">{lang('MenuStickers')}</span>
-            <span className="subtitle">{lang('SettingsStickersDesc')}</span>
-          </ListItem>
+            testId="settings-stickers"
+          />
 
-          <ListItem
-            icon="web-filled"
-            iconBg="purple"
-            multiline
-            narrow
+          <Row
+            before={<RowIcon name="web-filled" color="purple" />}
+            title={lang('Language')}
+            subtitle={lang('SettingsLanguageDesc', { language: lang.languageInfo?.nativeName || lang.rawCode })}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.Language })}
-          >
-            <span className="title">{lang('Language')}</span>
-            <span className="subtitle">
-              {lang('SettingsLanguageDesc', { language: lang.languageInfo?.nativeName || lang.rawCode })}
-            </span>
-          </ListItem>
+            testId="settings-language"
+          />
 
           {!isMobileDevice && (
-            <ListItem
-              icon="keyboard-filled"
-              iconBg="gray"
-              multiline
-              narrow
+            <Row
+              before={<RowIcon name="keyboard-filled" color="gray" />}
+              title={lang('KeyboardShortcuts')}
+              subtitle={lang('KeyboardShortcutsDesc')}
+              dividerInset={RowDividerInset.IconCompact}
               onClick={() => openSettingsScreen({ screen: SettingsScreens.KeyboardShortcuts })}
-            >
-              <span className="title">{lang('KeyboardShortcuts')}</span>
-              <span className="subtitle">{lang('KeyboardShortcutsDesc')}</span>
-            </ListItem>
+            />
           )}
 
-          <ListItem
-            icon="devices-filled"
-            iconBg="blue"
-            multiline
-            narrow
-            rightElement={sessionCount > 0
-              ? <span className="settings-item__current-value">{sessionCount}</span>
-              : undefined}
+          <Row
+            before={<RowIcon name="devices-filled" color="blue" />}
+            title={lang('SessionsTitle')}
+            subtitle={lang('SettingsSessionsDesc')}
+            after={sessionCount > 0 ? sessionCount : undefined}
+            afterClassName="settings-item__current-value"
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsScreen({ screen: SettingsScreens.ActiveSessions })}
-          >
-            <span className="title">{lang('SessionsTitle')}</span>
-            <span className="subtitle">{lang('SettingsSessionsDesc')}</span>
-          </ListItem>
+            testId="settings-sessions"
+          />
         </Island>
 
         <Island>
           {canBuyPremium && (
-            <ListItem
-              leftElement={<DiamondIcon className="icon ListItem-main-icon" type="premium" size="big" />}
-              narrow
+            <Row
+              before={<DiamondIcon type="premium" size="big" />}
+              title={lang('AnsiblePremium')}
+              dividerInset={RowDividerInset.IconCompact}
               onClick={() => openPremiumModal()}
-            >
-              {lang('AnsiblePremium')}
-            </ListItem>
+              testId="settings-premium"
+            />
           )}
 
-          <ListItem
-            leftElement={<DiamondIcon className="icon ListItem-main-icon" type="gold" size="big" />}
-            narrow
-            onClick={() => openDiamondsBalanceModal({})}
-          >
-            {lang('MenuDiamonds')}
-            {Boolean(diamondsBalance) && (
+          <Row
+            before={<DiamondIcon type="gold" size="big" />}
+            title={lang('MenuDiamonds')}
+            after={Boolean(diamondsBalance) && (
               <span className="settings-item__current-value">
                 {formatDiamondsAsIcon(lang, formatDiamondsAmount(lang, diamondsBalance), {
                   asFont: true,
@@ -253,47 +224,39 @@ const SettingsMain = ({
                 })}
               </span>
             )}
-          </ListItem>
-
-          {/* Ansible: пункт TON/Gram скрыт - у нас только кристаллы */}
+            dividerInset={RowDividerInset.IconCompact}
+            onClick={() => openDiamondsBalanceModal({})}
+          />
 
           {isGiveawayAvailable && (
-            <ListItem
-              icon="gift-filled"
-              iconBg="orange"
-              narrow
+            <Row
+              before={<RowIcon name="gift-filled" color="orange" />}
+              title={lang('MenuSendGift')}
+              dividerInset={RowDividerInset.IconCompact}
               onClick={() => openGiftRecipientPicker()}
-            >
-              {lang('MenuSendGift')}
-            </ListItem>
+            />
           )}
         </Island>
 
         <Island>
-          <ListItem
-            icon="support-filled"
-            iconBg="red"
-            narrow
+          <Row
+            before={<RowIcon name="support-filled" color="red" />}
+            title={lang('AskAQuestion')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openSettingsConfirmation({ confirmation: 'askQuestion' })}
-          >
-            {lang('AskAQuestion')}
-          </ListItem>
-          <ListItem
-            icon="help-filled"
-            iconBg="blue"
-            narrow
+          />
+          <Row
+            before={<RowIcon name="help-filled" color="blue" />}
+            title={lang('MenuAnsibleFaq')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openUrl({ url: FAQ_URL })}
-          >
-            {lang('MenuAnsibleFaq')}
-          </ListItem>
-          <ListItem
-            icon="privacy-policy-filled"
-            iconBg="green"
-            narrow
+          />
+          <Row
+            before={<RowIcon name="privacy-policy-filled" color="green" />}
+            title={lang('MenuPrivacyPolicy')}
+            dividerInset={RowDividerInset.IconCompact}
             onClick={() => openUrl({ url: PRIVACY_URL })}
-          >
-            {lang('MenuPrivacyPolicy')}
-          </ListItem>
+          />
         </Island>
       </div>
     </div>

@@ -13,6 +13,8 @@ import { isUserId } from '../../util/entities/ids';
 import { getCurrentTabId } from '../../util/establishMultitabRole';
 import {
   getBlockingRestrictionReasons,
+  getChatMemberByUserId,
+  getChatMembersOnlineCount,
   getHasAdminRight,
   isChatAdmin,
   isChatChannel,
@@ -21,7 +23,6 @@ import {
   isChatSuperGroup,
   isHistoryClearMessage,
   isUserBot,
-  isUserOnline,
   isUserRightBanned,
 } from '../helpers';
 import { selectChatMessage, selectOutgoingStatus, selectSender } from './messages';
@@ -40,6 +41,11 @@ export function selectChat<T extends GlobalState>(global: T, chatId: string): Ap
 
 export function selectChatFullInfo<T extends GlobalState>(global: T, chatId: string): ApiChatFullInfo | undefined {
   return global.chats.fullInfoById[chatId];
+}
+
+export function selectChatMember<T extends GlobalState>(global: T, chatId: string, userId: string) {
+  const { adminMembersById, members } = selectChatFullInfo(global, chatId) || {};
+  return adminMembersById?.[userId] || (members && getChatMemberByUserId(members, userId));
 }
 
 export function selectPeerFullInfo<T extends GlobalState>(global: T, peerId: string) {
@@ -82,21 +88,12 @@ export function selectChatOnlineCount<T extends GlobalState>(global: T, chat: Ap
     return undefined;
   }
 
-  if (!fullInfo.members || fullInfo.members.length === MEMBERS_LOAD_SLICE) {
+  const { members } = fullInfo;
+  if (!members || members.length === MEMBERS_LOAD_SLICE) {
     return fullInfo.onlineCount;
   }
 
-  return fullInfo.members.reduce((onlineCount, { userId }) => {
-    if (
-      !selectIsChatWithSelf(global, userId)
-      && global.users.byId[userId]
-      && isUserOnline(global.users.byId[userId], global.users.statusesById[userId])
-    ) {
-      return onlineCount + 1;
-    }
-
-    return onlineCount;
-  }, 0);
+  return getChatMembersOnlineCount(members, global.users.byId, global.users.statusesById, global.currentUserId);
 }
 
 export function selectIsTrustedBot<T extends GlobalState>(global: T, botId: string) {

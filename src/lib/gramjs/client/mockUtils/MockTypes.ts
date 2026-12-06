@@ -65,7 +65,7 @@ export type MockDocument = Partial<Api.Document> & {
   bytes: Uint8Array;
 };
 
-export type MockDialogFilter = Partial<Api.DialogFilter> & {
+export type MockDialogFilter = Partial<Omit<Api.DialogFilter, 'title'>> & {
   id: number;
   pinnedPeerIds: string[];
   includePeerIds: string[];

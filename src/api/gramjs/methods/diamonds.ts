@@ -42,9 +42,8 @@ import {
   buildInputSavedDiamondGift,
   buildInputUser,
   DEFAULT_PRIMITIVES } from '../gramjsBuilders';
-import { checkErrorType, wrapError } from '../helpers/misc';
+import { wrapError } from '../helpers/misc';
 import { invokeRequest } from './client';
-import { getTemporaryPaymentPassword } from './twoFaSettings';
 
 export async function fetchCheckCanSendGift({ giftId }: { giftId: string }) {
   const result = await invokeRequest(new GramJs.payments.CheckCanSendGift({
@@ -201,20 +200,6 @@ export function saveStarGift({
   }));
 }
 
-// Shows a gift held in the wallet on the own profile, or hides it from every profile
-export function displayStarGift({
-  slug,
-  shouldDisplay,
-}: {
-  slug: string;
-  shouldDisplay?: boolean;
-}) {
-  return invokeRequest(new GramJs.payments.DisplayStarGift({
-    slug,
-    peer: shouldDisplay ? new GramJs.InputPeerSelf() : undefined,
-  }));
-}
-
 export function convertStarGift({
   inputSavedGift,
 }: {
@@ -251,14 +236,9 @@ export async function fetchDiamondsGiftOptions({
   return result.map(buildApiDiamondsGiftOptions);
 }
 
-export async function fetchDiamondsStatus({
-  isTon,
-}: {
-  isTon?: boolean;
-} = {}) {
+export async function fetchDiamondsStatus() {
   const result = await invokeRequest(new GramJs.payments.GetStarsStatus({
     peer: new GramJs.InputPeerSelf(),
-    ton: isTon || undefined,
   }));
 
   if (!result) {
@@ -285,14 +265,12 @@ export async function fetchDiamondsTransactions({
   limit = DEFAULT_PRIMITIVES.INT,
   isInbound,
   isOutbound,
-  isTon,
 }: {
   peer?: ApiPeer;
   offset?: string;
   limit?: number;
   isInbound?: boolean;
   isOutbound?: boolean;
-  isTon?: boolean;
 }) {
   const inputPeer = peer ? buildInputPeer(peer.id, peer.accessHash) : new GramJs.InputPeerSelf();
   const result = await invokeRequest(new GramJs.payments.GetStarsTransactions({
@@ -301,7 +279,6 @@ export async function fetchDiamondsTransactions({
     limit,
     inbound: isInbound || undefined,
     outbound: isOutbound || undefined,
-    ton: isTon || undefined,
   }));
 
   if (!result) {
@@ -321,16 +298,14 @@ export async function fetchDiamondsTransactions({
 }
 
 export async function fetchDiamondsTransactionById({
-  id, peer, ton,
+  id, peer,
 }: {
   id: string;
   peer?: ApiPeer;
-  ton?: true;
 }) {
   const inputPeer = peer ? buildInputPeer(peer.id, peer.accessHash) : new GramJs.InputPeerSelf();
   const result = await invokeRequest(new GramJs.payments.GetStarsTransactionsByID({
     peer: inputPeer,
-    ton,
     id: [new GramJs.InputStarsTransaction({
       id,
     })],
@@ -580,45 +555,6 @@ export async function fetchUniqueDiamondGiftValueInfo({ slug }: { slug: string }
   }
 
   return buildApiUniqueDiamondGiftValueInfo(result);
-}
-
-export async function fetchDiamondGiftWithdrawalUrl({
-  inputGift,
-  password,
-}: {
-  inputGift: ApiRequestInputSavedDiamondGift;
-  password: string;
-}) {
-  try {
-    const tmpPasswordResult = await getTemporaryPaymentPassword(password);
-
-    if (!tmpPasswordResult) {
-      return undefined;
-    }
-
-    if ('error' in tmpPasswordResult) {
-      return tmpPasswordResult;
-    }
-
-    const result = await invokeRequest(new GramJs.payments.GetStarGiftWithdrawalUrl({
-      stargift: buildInputSavedDiamondGift(inputGift),
-      tmpPassword: tmpPasswordResult.tmpPassword,
-    }), {
-      shouldThrow: true,
-    });
-
-    if (!result) {
-      return undefined;
-    }
-
-    return { url: result.url };
-  } catch (err: unknown) {
-    if (!checkErrorType(err)) return undefined;
-
-    return wrapError(err);
-  }
-
-  return undefined;
 }
 
 export async function fetchDiamondGiftCollections({

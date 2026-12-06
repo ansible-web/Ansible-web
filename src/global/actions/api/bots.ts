@@ -1,5 +1,6 @@
 import type { InlineBotSettings, ThreadId } from '../../../types';
 import type { WebApp } from '../../../types/webapp';
+import type { RequiredGlobalActions } from '../../index';
 import type {
   ActionReturnType, GlobalState, TabArgs,
 } from '../../types';
@@ -16,7 +17,7 @@ import { BOT_MANAGER_USERNAME, GENERAL_REFETCH_INTERVAL } from '../../../config'
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { getUsernameFromDeepLink } from '../../../util/deepLinkParser';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
-import { pick } from '../../../util/iteratees.ts';
+import { omit, pick } from '../../../util/iteratees.ts';
 import { type AdvancedLangFnParameters, getTranslationFn } from '../../../util/localization';
 import { formatDiamondsAsText } from '../../../util/localization/format';
 import requestActionTimeout from '../../../util/requestActionTimeout';
@@ -79,7 +80,9 @@ import {
 import { selectCurrentLimit, selectPremiumLimit } from '../../selectors/limits';
 import { selectDraft, selectThreadIdFromMessage } from '../../selectors/threads.ts';
 import { fetchChatByUsername } from './chats';
-import { getPeerDiamondsForMessage, sendEphemeralMessages } from './messages';
+import {
+  getPeerDiamondsForMessage, getStarsToPay, handlePaidMessageSendError, sendEphemeralMessages,
+} from './messages';
 
 import { getIsWebAppsFullscreenSupported } from '../../../hooks/useAppLayout';
 
@@ -482,10 +485,11 @@ addActionHandler('switchBotInline', (global, actions, payload): ActionReturnType
 
 addActionHandler('sendInlineBotApiResult', async (global, actions, payload): Promise<void> => {
   const {
-    chat, id, queryId, replyInfo, sendAs, isSilent, scheduledAt, allowPaidStars,
+    chat, id, queryId, replyInfo, sendAs, isSilent, scheduledAt, allowPaidStars, webAppKey,
+    tabId = getCurrentTabId(),
   } = payload;
 
-  await callApi('sendInlineBotResult', {
+  const result = await callApi('sendInlineBotResult', {
     chat,
     resultId: id,
     queryId,
@@ -495,13 +499,37 @@ addActionHandler('sendInlineBotApiResult', async (global, actions, payload): Pro
     scheduleDate: scheduledAt,
     allowPaidStars,
   });
+  const isSent = Boolean(result?.isSent);
 
-  if (allowPaidStars) actions.loadDiamondStatus();
+  reportPreparedMessageResult(actions, webAppKey, isSent, tabId);
+
+  if (!isSent) {
+    global = getGlobal();
+    if (result?.error) handlePaidMessageSendError(global, actions, chat.id, result.error);
+    return;
+  }
+
+  if (!allowPaidStars) return;
+
+  actions.loadDiamondStatus();
+
+  actions.showNotification({
+    localId: queryId,
+    title: { key: 'MessageSentPaidToastTitle', variables: { count: 1 }, options: { pluralValue: 1 } },
+    message: {
+      key: 'MessageSentPaidToastText', variables: { amount: formatDiamondsAsText(getTranslationFn(), allowPaidStars) },
+    },
+
+    icon: 'diamond',
+    shouldUseCustomIcon: true,
+    type: 'paidMessage',
+    tabId,
+  });
 });
 
 addActionHandler('sendInlineBotResult', async (global, actions, payload): Promise<void> => {
   const {
-    id, queryId, isSilent, scheduledAt, threadId, chatId,
+    id, queryId, isSilent, scheduledAt, threadId, chatId, confirmedDiamonds, webAppKey,
     tabId = getCurrentTabId(),
   } = payload;
   if (!id) {
@@ -510,15 +538,31 @@ addActionHandler('sendInlineBotResult', async (global, actions, payload): Promis
 
   const chat = selectChat(global, chatId)!;
   const draftReplyInfo = selectDraft(global, chatId, threadId)?.replyInfo;
-  if (draftReplyInfo?.type === 'ephemeral') return;
+  const replyInfo = draftReplyInfo?.type !== 'ephemeral'
+    ? selectMessageReplyInfo(global, chatId, threadId, draftReplyInfo)
+    : undefined;
+  if (draftReplyInfo?.type === 'ephemeral' || replyInfo?.type === 'ephemeral') {
+    reportPreparedMessageResult(actions, webAppKey, false, tabId);
+    return;
+  }
 
-  const replyInfo = selectMessageReplyInfo(global, chatId, threadId, draftReplyInfo);
-  if (replyInfo?.type === 'ephemeral') return;
+  const peerStars = await getPeerDiamondsForMessage(global, chatId);
+  if (peerStars && confirmedDiamonds === undefined) {
+    actions.requestPaidMessageConfirmation({
+      chatId,
+      messagePriceInDiamonds: peerStars,
+      messagesCount: 1,
+      onConfirm: { action: 'sendInlineBotResult', payload: omit(payload, ['tabId', 'confirmedDiamonds']) },
+      tabId,
+    });
+    return;
+  }
+
+  const diamondsForOneMessage = getStarsToPay(peerStars, confirmedDiamonds);
 
   actions.resetDraftReplyInfo({ chatId, threadId });
   actions.clearWebPagePreview({ chatId, threadId });
 
-  const diamondsForOneMessage = await getPeerDiamondsForMessage(global, chatId);
   const params = {
     chat,
     id,
@@ -528,6 +572,8 @@ addActionHandler('sendInlineBotResult', async (global, actions, payload): Promis
     isSilent,
     scheduledAt,
     allowPaidStars: diamondsForOneMessage,
+    webAppKey,
+    tabId,
   };
 
   if (!scheduledAt) {
@@ -1589,6 +1635,20 @@ async function searchInlineBot<T extends GlobalState>(global: T, {
   setGlobal(global);
 }
 
+function reportPreparedMessageResult(
+  actions: RequiredGlobalActions, webAppKey: string | undefined, isSent: boolean, tabId: number,
+) {
+  if (!webAppKey) return;
+
+  actions.sendWebAppEvent({
+    webAppKey,
+    event: isSent
+      ? { eventType: 'prepared_message_sent' }
+      : { eventType: 'prepared_message_failed', eventData: { error: 'MESSAGE_SEND_FAILED' } },
+    tabId,
+  });
+}
+
 async function sendBotCommand(
   chat: ApiChat, threadId: ThreadId, command: string, replyInfo?: ApiInputMessageReplyInfo,
   sendAs?: ApiPeer, lastMessageId?: number,
@@ -1900,6 +1960,105 @@ addActionHandler('createBot', async (global, actions, payload): Promise<void> =>
     message: {
       key: 'CreateBotCreatedText',
       variables: { bot: getUserFullName(lang, manager) },
+      options: { withNodes: true, withMarkdown: true },
+    },
+    tabId,
+  });
+});
+
+addActionHandler('openBotInviteModal', async (global, actions, payload): Promise<void> => {
+  const { tabId = getCurrentTabId() } = payload;
+
+  if (selectIsCurrentUserFrozen(global)) {
+    actions.openFrozenAccountModal({ tabId });
+    return;
+  }
+
+  const bot = 'botId' in payload
+    ? selectUser(global, payload.botId)
+    : (await callApi('getChatByUsername', payload.username))?.user;
+
+  if (!bot || !isUserBot(bot)) {
+    actions.showNotification({ message: { key: 'NoUsernameFound' }, tabId });
+    return;
+  }
+
+  if (!bot.canEditBot) {
+    actions.showNotification({
+      message: {
+        key: 'BotInviteNotOwner',
+        variables: { bot: getUserFullName(getTranslationFn(), bot) },
+        options: { withNodes: true, withMarkdown: true },
+      },
+      tabId,
+    });
+    return;
+  }
+
+  global = getGlobal();
+  if (selectTabState(global, tabId).botInviteModal) return;
+
+  global = updateUser(global, bot.id, bot);
+  global = updateTabState(global, { botInviteModal: { botId: bot.id } }, tabId);
+  setGlobal(global);
+});
+
+addActionHandler('inviteUsersToBot', async (global, actions, payload): Promise<void> => {
+  const { userIds, tabId = getCurrentTabId() } = payload;
+
+  const modal = selectTabState(global, tabId).botInviteModal;
+  const bot = modal && selectUser(global, modal.botId);
+  const users = userIds.map((id) => selectUser(global, id)).filter(Boolean);
+  if (!bot || !users.length || users.length !== userIds.length) return;
+
+  actions.closeBotInviteModal({ tabId });
+
+  const result = await callApi('inviteUsersToBot', { bot, users });
+  if (!result) return;
+
+  if (!('isInvited' in result)) {
+    actions.showNotification({ message: result.messageKey, tabId });
+    return;
+  }
+
+  const lang = getTranslationFn();
+  const botName = getUserFullName(lang, bot);
+  const userName = getUserFullName(lang, users[0]);
+  const isSingleUser = users.length === 1;
+
+  if (result.isInvited) {
+    actions.showNotification({
+      message: isSingleUser ? {
+        key: 'BotInviteDone',
+        variables: { user: userName, bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      } : { key: 'BotInviteSentMany' },
+      avatarPeerId: isSingleUser ? users[0].id : undefined,
+      tabId,
+    });
+    return;
+  }
+
+  if (result.errorMessage === 'BOT_INVITE_ALREADY_STARTED') {
+    actions.showNotification({
+      message: isSingleUser ? {
+        key: 'BotInviteAlreadyStarted',
+        variables: { user: userName, bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      } : {
+        key: 'BotInviteAlreadyStartedMany',
+        variables: { bot: botName },
+        options: { withNodes: true, withMarkdown: true },
+      },
+      tabId,
+    });
+    return;
+  }
+
+  actions.showNotification({
+    message: {
+      key: 'BotInviteFailed',
+      variables: { bot: botName },
       options: { withNodes: true, withMarkdown: true },
     },
     tabId,

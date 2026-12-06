@@ -5,6 +5,7 @@ import type { ApiDiamondGiftAuctionAcquiredGift, ApiSticker } from '../../../../
 import type { TabState } from '../../../../global/types';
 
 import { selectTabState } from '../../../../global/selectors';
+import buildClassName from '../../../../util/buildClassName';
 import { formatDateTime, secondsToDate } from '../../../../util/localization/dateFormat';
 import { formatDiamondsAsIcon } from '../../../../util/localization/format';
 
@@ -107,7 +108,7 @@ const GiftAuctionAcquiredModal = ({ modal, acquiredGifts, giftTitle, giftSticker
       isSlim
     >
       <div className={styles.giftsListContainer} ref={containerRef}>
-        <div className={styles.giftsList}>
+        <div className={buildClassName(styles.giftsList, 'custom-scroll')}>
           {giftItems?.map((item) => (
             <TableInfo key={item.key} tableData={item.tableData} />
           ))}

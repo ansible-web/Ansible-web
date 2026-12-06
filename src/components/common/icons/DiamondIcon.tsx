@@ -19,6 +19,7 @@ type OwnProps = {
   className?: string;
   style?: string;
   forceVector?: boolean;
+  testId?: string;
   onClick?: VoidFunction;
 };
 
@@ -32,6 +33,7 @@ const DiamondIcon = ({
   className,
   style,
   forceVector,
+  testId,
   onClick,
 }: OwnProps) => {
   const randomId = useUniqueId();
@@ -59,6 +61,7 @@ const DiamondIcon = ({
         styles[size],
       )}
       style={style}
+      data-testid={testId}
     >
       {renderIcon()}
     </i>

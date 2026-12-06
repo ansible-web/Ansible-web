@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from '../../../../lib/teact/teact';
+import { useEffect, useMemo, useRef, useState } from '../../../../lib/teact/teact';
 import { getActions, getGlobal } from '../../../../global';
 
 import { PAID_MESSAGES_PURPOSE } from '../../../../config';
 import { selectTabState } from '../../../../global/selectors';
+import { MEMO_EMPTY_ARRAY } from '../../../../util/memo';
+import useWaitForPaidMessagesStars from './useWaitForPaidMessagesStars';
 
 import useLastCallback from '../../../../hooks/useLastCallback';
 
 export default function usePaidMessageConfirmation(
   dialogKey: string,
+  peerId: string | undefined,
   diamondsForAllMessages: number,
   isDiamondsBalanceModeOpen: boolean,
   diamondsBalance: number,
@@ -20,6 +23,10 @@ export default function usePaidMessageConfirmation(
   const [shouldAutoApprove, setShouldAutoApprove] = useState(Boolean(shouldPaidMessageAutoApprove));
   const [isWaitingDiamondsTopup, setIsWaitingDiamondsTopup] = useState(false);
   const confirmPaymentHandlerRef = useRef<NoneToVoidFunction | undefined>(undefined);
+  const approvedStarsRef = useRef(0);
+
+  const peerIds = useMemo(() => (peerId ? [peerId] : MEMO_EMPTY_ARRAY), [peerId]);
+  const { runWithKnownStars, cancelWaitingForStars } = useWaitForPaidMessagesStars(peerIds);
 
   const closeConfirmDialog = useLastCallback(() => {
     getActions().closePaymentMessageConfirmDialogOpen();
@@ -27,22 +34,37 @@ export default function usePaidMessageConfirmation(
 
   useEffect(() => {
     return () => {
+      cancelWaitingForStars();
+      confirmPaymentHandlerRef.current = undefined;
+      setIsWaitingDiamondsTopup(false);
+
       const { paymentMessageConfirmDialogKey } = selectTabState(getGlobal());
       if (paymentMessageConfirmDialogKey === dialogKey) {
         getActions().closePaymentMessageConfirmDialogOpen();
       }
     };
-  }, [dialogKey]);
+  }, [dialogKey, cancelWaitingForStars]);
+
+  const runApprovedHandler = useLastCallback(() => {
+    if (diamondsForAllMessages > approvedStarsRef.current) {
+      getActions().openPaymentMessageConfirmDialogOpen({ dialogKey });
+      return;
+    }
+
+    confirmPaymentHandlerRef.current?.();
+  });
 
   useEffect(() => {
     if (isWaitingDiamondsTopup && !isDiamondsBalanceModeOpen) {
       setIsWaitingDiamondsTopup(false);
 
-      if (diamondsBalance > diamondsForAllMessages) {
-        confirmPaymentHandlerRef?.current?.();
+      if (diamondsBalance >= diamondsForAllMessages) {
+        runApprovedHandler();
+      } else {
+        getActions().openPaymentMessageConfirmDialogOpen({ dialogKey });
       }
     }
-  }, [isWaitingDiamondsTopup, isDiamondsBalanceModeOpen, diamondsBalance, diamondsForAllMessages]);
+  }, [isWaitingDiamondsTopup, isDiamondsBalanceModeOpen, diamondsBalance, diamondsForAllMessages, dialogKey]);
 
   const handleDiamondsTopup = useLastCallback(() => {
     getActions().openDiamondsBalanceModal({
@@ -55,21 +77,21 @@ export default function usePaidMessageConfirmation(
   });
 
   const dialogHandler = useLastCallback(() => {
+    approvedStarsRef.current = diamondsForAllMessages;
+
     if (diamondsForAllMessages > diamondsBalance) {
       handleDiamondsTopup();
     } else if (shouldDelayConfirmHandler) {
-      setTimeout(() => {
-        confirmPaymentHandlerRef?.current?.();
-      }, 250);
+      setTimeout(runApprovedHandler, 250);
     } else {
-      confirmPaymentHandlerRef?.current?.();
+      runApprovedHandler();
     }
 
     getActions().closePaymentMessageConfirmDialogOpen();
     if (shouldAutoApprove) getActions().setPaidMessageAutoApprove();
   });
 
-  const handleWithConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+  const confirmAndRun = useLastCallback(<T extends (...args: any[]) => void>(
     handler: T,
     ...args: Parameters<T>
   ) => {
@@ -81,6 +103,7 @@ export default function usePaidMessageConfirmation(
       }
 
       if (diamondsForAllMessages > diamondsBalance) {
+        approvedStarsRef.current = diamondsForAllMessages;
         handleDiamondsTopup();
         return;
       }
@@ -89,11 +112,19 @@ export default function usePaidMessageConfirmation(
     handler(...args);
   });
 
+  const handleWithConfirmation = useLastCallback(<T extends (...args: any[]) => void>(
+    handler: T,
+    ...args: Parameters<T>
+  ) => {
+    runWithKnownStars(() => confirmAndRun(handler, ...args));
+  });
+
   return {
     closeConfirmDialog,
     handleWithConfirmation,
     dialogHandler,
     shouldAutoApprove,
     setAutoApprove: setShouldAutoApprove,
+    cancelWaitingForStars,
   };
 }

@@ -51,7 +51,6 @@ const SuggestedPostBalanceTooLow = ({
 
   const currency = replyMessage?.suggestedPostInfo?.price?.currency || STARS_CURRENCY_CODE;
   const currencyName = currency === TON_CURRENCY_CODE ? lang('CurrencyGram') : lang('CurrencyDiamonds');
-  const buyButtonText = currency === TON_CURRENCY_CODE ? lang('ButtonTopUpViaFragment') : lang('ButtonBuyDiamonds');
 
   return (
     <div
@@ -65,10 +64,10 @@ const SuggestedPostBalanceTooLow = ({
         }, { withNodes: true, withMarkdown: true })}
       </div>
 
-      {!message.isOutgoing && (
+      {!message.isOutgoing && currency === STARS_CURRENCY_CODE && (
         <div className={styles.actionButton} onClick={handleGetMoreDiamonds}>
           <Sparkles preset="button" />
-          {buyButtonText}
+          {lang('ButtonBuyDiamonds')}
         </div>
       )}
     </div>

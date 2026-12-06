@@ -494,6 +494,8 @@ export interface ApiMessageReplyInfo {
   replyToPeerId?: string;
   replyFrom?: ApiMessageForwardInfo;
   replyMedia?: MediaContent;
+  // A snapshot of the replied link preview, kept apart from the shared pages so it never replaces a fresher one
+  replyWebPage?: ApiWebPage;
   replyToTopId?: number;
   isForumTopic?: true;
   isQuote?: true;
@@ -1251,6 +1253,12 @@ export interface ApiTopicWithState {
   topic: ApiTopic;
   readState?: ThreadReadState;
   lastMessageId?: number;
+}
+
+export interface ApiChatTopicsState {
+  chatId: string;
+  topics: ApiTopicWithState[];
+  deletedTopicIds: number[];
 }
 
 export const MAIN_THREAD_ID = -1;

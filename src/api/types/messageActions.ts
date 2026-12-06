@@ -147,6 +147,11 @@ export interface ApiMessageActionManagedBotCreated extends ActionMediaType {
   botId: string;
 }
 
+export interface ApiMessageActionBotInvite extends ActionMediaType {
+  type: 'botInvite';
+  inviterId: string;
+}
+
 export interface ApiMessageActionContactSignUp extends ActionMediaType {
   type: 'contactSignUp';
 }
@@ -436,6 +441,7 @@ export interface ApiMessageActionUnsupported extends ActionMediaType {
 }
 
 export type ApiMessageAction = ApiMessageActionUnsupported
+  | ApiMessageActionBotInvite
   | ApiMessageActionChatCreate
   | ApiMessageActionChatEditTitle
   | ApiMessageActionChatEditPhoto

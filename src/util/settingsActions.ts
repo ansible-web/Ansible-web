@@ -28,7 +28,6 @@ const SETTINGS_ACTIONS: [SettingsScreens, RegularLangKey, SettingsAction][] = [
   [SettingsScreens.EditProfile, 'SettingsBirthday', 'setBirthday'],
   [SettingsScreens.GeneralChatBackground, 'UploadImage', 'uploadWallpaper'],
   [SettingsScreens.GeneralChatBackground, 'ThemeResetToDefaults', 'resetWallpaper'],
-  [SettingsScreens.DataStorage, 'SettingsDataClearMediaCache', 'clearMediaCache'],
   [SettingsScreens.ActiveSessions, 'TerminateAllSessions', 'terminateAllSessions'],
   [SettingsScreens.ActiveWebsites, 'AuthSessionsLogOutApplications', 'terminateAllWebSessions'],
   [SettingsScreens.Privacy, 'SettingsItemPrivacyPasskeys', 'openPasskeys'],

@@ -80,6 +80,7 @@ type AnsibleClientParams = {
   shouldAllowHttpTransport: boolean;
   shouldForceHttpTransport: boolean;
   shouldDebugExportedSenders: boolean;
+  noMediaPreconnect?: boolean;
 };
 
 type TimeoutId = number;
@@ -100,6 +101,8 @@ const DEFAULT_DC_ID = 1;
 const DEFAULT_WEBDOCUMENT_DC_ID = 1;
 const EXPORTED_SENDER_RECONNECT_TIMEOUT = 1000; // 1 sec
 const EXPORTED_SENDER_RELEASE_TIMEOUT = 30000; // 30 sec
+// Media sockets wait in the browser's connection queue, so they switch to HTTP on their own only after two failures
+const EXPORTED_SENDER_RETRIES_TO_FALLBACK = 2;
 const WEBDOCUMENT_REQUEST_PART_SIZE = 131072; // 128kb
 const STATIC_MAP_REQUEST_PART_SIZE = 524288; // 512kb
 
@@ -379,6 +382,8 @@ class AnsibleClient {
     this._connectedDeferred.resolve();
     this._isSwitchingDc = false;
 
+    if (this._args.noMediaPreconnect) return;
+
     // Prepare file connection on current DC to speed up initial media loading
     const mediaSender = await this._borrowExportedSender(this.session.dcId, false, undefined, 0, this.isPremium);
     if (mediaSender) this.releaseExportedSender(mediaSender);
@@ -461,7 +466,7 @@ class AnsibleClient {
         if (!lastInterval || lastInterval < PING_INTERVAL_TO_WAKE_UP) {
           await attempts(() => timeout(ping, PING_TIMEOUT), PING_FAIL_ATTEMPTS, PING_FAIL_INTERVAL);
         } else {
-          let wakeUpWarningTimeout: TimeoutId | undefined = setTimeout(() => {
+          let wakeUpWarningTimeout: TimeoutId | undefined = self.setTimeout(() => {
             this._handleUpdate(new UpdateConnectionState(UpdateConnectionState.disconnected));
             wakeUpWarningTimeout = undefined;
           }, PING_WAKE_UP_WARNING_TIMEOUT);
@@ -784,7 +789,7 @@ class AnsibleClient {
     if (this._exportedSenderRefCounter[dcId][index] <= 0) {
       if (!this._exportedSenderReleaseTimeouts[dcId]) this._exportedSenderReleaseTimeouts[dcId] = {};
 
-      this._exportedSenderReleaseTimeouts[dcId][index] = setTimeout(() => {
+      this._exportedSenderReleaseTimeouts[dcId][index] = self.setTimeout(() => {
         // eslint-disable-next-line no-console
         if (this._shouldDebugExportedSenders) console.log(`[CC] [idx=${index} dcId=${dcId}] 🚪 Release`);
         sender.disconnect();
@@ -885,7 +890,7 @@ class AnsibleClient {
       senderIndex: index,
       timeOffset: getServerTimeOffset(),
       retries: this._connectionRetries,
-      retriesToFallback: this._connectionRetriesToFallback,
+      retriesToFallback: EXPORTED_SENDER_RETRIES_TO_FALLBACK,
       delay: this._retryDelay,
       retryMainConnectionDelay: this._retryMainConnectionDelay,
       shouldForceHttpTransport: this._shouldForceHttpTransport,
@@ -901,6 +906,7 @@ class AnsibleClient {
       updateCallback: this._handleUpdate.bind(this),
       getShouldDebugExportedSenders: this.getShouldDebugExportedSenders.bind(this),
       onConnectionBreak: () => this._cleanupExportedSender(dcId, index),
+      getShouldUseFallback: () => Boolean(this._sender?.getIsFallback()),
     });
   }
 

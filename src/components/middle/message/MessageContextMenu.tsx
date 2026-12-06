@@ -50,6 +50,7 @@ import NestedMenuItem from '../../ui/NestedMenuItem';
 import Skeleton from '../../ui/placeholder/Skeleton';
 import DeleteMenuItem from './DeleteMenuItem';
 import LastEditTimeMenuItem from './LastEditTimeMenuItem';
+import { prewarmReactionPicker } from './reactions/ReactionPicker.async';
 import ReactionSelector from './reactions/ReactionSelector';
 import ReadTimeMenuItem from './ReadTimeMenuItem';
 
@@ -88,6 +89,7 @@ type OwnProps = {
   canEdit?: boolean;
   canAppendTodoList?: boolean;
   canForward?: boolean;
+  canRepostToStory?: boolean;
   canFaveSticker?: boolean;
   canUnfaveSticker?: boolean;
   canCopy?: boolean;
@@ -123,6 +125,7 @@ type OwnProps = {
   onPin?: NoneToVoidFunction;
   onUnpin?: NoneToVoidFunction;
   onForward?: NoneToVoidFunction;
+  onRepostToStory?: NoneToVoidFunction;
   onDelete?: NoneToVoidFunction;
   onFaveSticker?: NoneToVoidFunction;
   onReport?: NoneToVoidFunction;
@@ -190,6 +193,7 @@ const MessageContextMenu = ({
   canUnpin,
   canDelete,
   canForward,
+  canRepostToStory,
   canReport,
   canFaveSticker,
   canUnfaveSticker,
@@ -226,6 +230,7 @@ const MessageContextMenu = ({
   onPin,
   onUnpin,
   onForward,
+  onRepostToStory,
   onDelete,
   onFaveSticker,
   onReport,
@@ -396,6 +401,10 @@ const MessageContextMenu = ({
     return disableScrolling(scrollableRef.current, '.ReactionPicker');
   }, [isOpen]);
 
+  useEffect(() => {
+    if (isOpen && withReactions) prewarmReactionPicker();
+  }, [isOpen, withReactions]);
+
   const handleOpenMessageReactionPicker = useLastCallback((position: IAnchorPosition) => {
     onReactionPickerOpen!(position);
     onClose();
@@ -461,7 +470,7 @@ const MessageContextMenu = ({
           <MenuItem icon="schedule" onClick={onReschedule}>{lang('MessageScheduleEditTime')}</MenuItem>
         )}
         {canReply && (
-          <MenuItem icon="reply" onClick={onReply}>
+          <MenuItem icon="reply" testId="message-reply" onClick={onReply}>
             {lang(canQuote ? 'ContextQuoteAndReply' : 'Reply')}
           </MenuItem>
         )}
@@ -472,7 +481,7 @@ const MessageContextMenu = ({
             }, { pluralValue: repliesThreadInfo.messagesCount })}
           </MenuItem>
         )}
-        {canEdit && <MenuItem icon="edit" onClick={onEdit}>{lang('Edit')}</MenuItem>}
+        {canEdit && <MenuItem icon="edit" testId="message-edit" onClick={onEdit}>{lang('Edit')}</MenuItem>}
         {canAppendTodoList && (
           <MenuItem icon="add" onClick={onAppendTodoList}>
             {lang('MenuButtonAppendTodoList')}
@@ -521,8 +530,8 @@ const MessageContextMenu = ({
             </MenuItem>
           )
         ))}
-        {canPin && <MenuItem icon="pin" onClick={onPin}>{lang('DialogPin')}</MenuItem>}
-        {canUnpin && <MenuItem icon="unpin" onClick={onUnpin}>{lang('DialogUnpin')}</MenuItem>}
+        {canPin && <MenuItem icon="pin" testId="message-pin" onClick={onPin}>{lang('DialogPin')}</MenuItem>}
+        {canUnpin && <MenuItem icon="unpin" testId="message-unpin" onClick={onUnpin}>{lang('DialogUnpin')}</MenuItem>}
         {canSaveGif && <MenuItem icon="gifs" onClick={onSaveGif}>{lang('ContextSaveGif')}</MenuItem>}
         {canManageMusicInProfile && (
           !isMusicProfileStatusLoaded ? (
@@ -546,7 +555,12 @@ const MessageContextMenu = ({
             {isDownloading ? lang('ContextCancelDownload') : lang('AccActionDownload')}
           </MenuItem>
         )}
-        {canForward && <MenuItem icon="forward" onClick={onForward}>{lang('Forward')}</MenuItem>}
+        {canForward && (
+          <MenuItem icon="forward" testId="message-forward" onClick={onForward}>{lang('Forward')}</MenuItem>
+        )}
+        {canRepostToStory && (
+          <MenuItem icon="play-story" onClick={onRepostToStory}>{lang('StoryRepostToStory')}</MenuItem>
+        )}
         {canSelect && <MenuItem icon="select" onClick={onSelect}>{lang('CommonSelect')}</MenuItem>}
         {canReport && <MenuItem icon="flag" onClick={onReport}>{lang('ReportPeerReport')}</MenuItem>}
         {canDelete && (message.anchorMsgId ? (

@@ -238,6 +238,12 @@ const GiveawayModal = ({
   }, [selectedDiamondOption]);
 
   useEffect(() => {
+    if (!isOpen) {
+      setIsHeaderHidden(true);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
     if (isOpen && gifts?.length && !isDiamondsPrepaidGiveaway) {
       setSelectedMonthOption(gifts?.[0].months);
     }
@@ -691,18 +697,16 @@ const GiveawayModal = ({
       onEnter={(dataPrepaidGiveaway || dataDiamondsPrepaidGiveaway) ? openConfirmModal : handleClick}
       hasAbsoluteCloseButton
     >
-      <div className={buildClassName(styles.main, 'custom-scroll')} onScroll={handleScroll}>
+      <div
+        className={buildClassName(styles.main, !isHeaderHidden && styles.withHeader, 'custom-scroll')}
+        onScroll={handleScroll}
+      >
         <img className={styles.logo} src={PremiumLogo} alt="" draggable={false} />
         <h2 className={styles.headerText}>
           {renderText(lang('BoostingBoostsViaGifts'))}
         </h2>
         <div className={styles.description}>
           {renderText(lang(isChannel ? 'BoostingGetMoreBoost' : 'BoostingGetMoreBoostsGroup'))}
-        </div>
-        <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
-          <h2 className={styles.premiumHeaderText}>
-            {lang('BoostingBoostsViaGifts')}
-          </h2>
         </div>
         {(dataPrepaidGiveaway || dataDiamondsPrepaidGiveaway) ? (
           <ListItem
@@ -856,6 +860,11 @@ const GiveawayModal = ({
             </Button>
           </div>
         )}
+      </div>
+      <div className={buildClassName(styles.header, isHeaderHidden && styles.hiddenHeader)}>
+        <h2 className={styles.premiumHeaderText}>
+          {lang('BoostingBoostsViaGifts')}
+        </h2>
       </div>
       <CalendarModal
         isOpen={isCalendarOpened}

@@ -1,5 +1,11 @@
+@use "../../../styles/mixins";
+
 .root {
-  --background-color: var(--color-background);
+  --background-color: transparent;
+
+  @include mixins.without-glass {
+    --background-color: var(--color-background);
+  }
 
   transition: transform var(--chat-transform-transition);
 
@@ -14,7 +20,7 @@
 
 .minimized {
   margin: -0.5rem -0.5rem 0 -0.5rem !important;
-  background-color: var(--color-background-secondary);
+  background-color: color-mix(in srgb, var(--color-background-secondary) var(--left-column-glass-tint), transparent);
 
   &::after {
     display: none;
@@ -86,7 +92,10 @@
 .avatarWrapper {
   z-index: 1;
   flex-shrink: 0;
-  background-color: var(--background-color);
+
+  @include mixins.without-glass {
+    background-color: var(--background-color);
+  }
 }
 
 .avatar {

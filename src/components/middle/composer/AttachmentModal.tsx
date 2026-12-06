@@ -40,8 +40,10 @@ import { getRichMessageText } from './helpers/richEditorComposer';
 
 import useAppLayout from '../../../hooks/useAppLayout';
 import useContextMenuHandlers from '../../../hooks/useContextMenuHandlers';
+import useDerivedSignal from '../../../hooks/useDerivedSignal';
 import useEffectOnce from '../../../hooks/useEffectOnce';
 import useFlag from '../../../hooks/useFlag';
+import useFrozenProps from '../../../hooks/useFrozenProps';
 import { useIntersectionObserver } from '../../../hooks/useIntersectionObserver';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
@@ -78,7 +80,9 @@ export type OwnProps = {
   canScheduleUntilOnline?: boolean;
   canSchedule?: boolean;
   canSendGifs?: boolean;
-  paidMessagesDiamonds?: number;
+  diamondsForAllMessages: number;
+  shouldSendGrouped: boolean;
+  onSendGroupedChange: (shouldSendGrouped: boolean) => void;
   onSend: (sendCompressed: boolean, sendGrouped: boolean, isInvertedMedia?: true) => void;
   onFileAppend: (files: File[], isSpoiler?: boolean) => void;
   onAttachmentsUpdate: StateHookSetter<ApiAttachment[]>;
@@ -144,13 +148,15 @@ const AttachmentModal = ({
   canScheduleUntilOnline,
   canSchedule,
   canSendGifs,
-  paidMessagesDiamonds,
+  diamondsForAllMessages,
+  shouldSendGrouped,
   shouldOpenMessageMediaEditor,
   messageMediaEditorVideoTime,
   aiMessageEditorPendingResult,
   canSetVideoCover,
   onAttachmentsUpdate,
   onSend,
+  onSendGroupedChange,
   onFileAppend,
   onClear,
   onSendSilent,
@@ -165,7 +171,7 @@ const AttachmentModal = ({
   } = getActions();
 
   const lang = useLang();
-  const richValue = richEditor.value;
+  const getRichValue = richEditor.getCurrentValue;
 
   const mainButtonRef = useRef<HTMLButtonElement>();
   const inputRef = useRef<HTMLDivElement>();
@@ -191,7 +197,6 @@ const AttachmentModal = ({
   // attachment only exists to be edited — cancelling the editor should dismiss the whole modal.
   const wasOpenedAsEditorRef = useRef(false);
   const [shouldShowAiButton, setShouldShowAiButton] = useState(false);
-  const richText = useMemo(() => getRichMessageText(richValue), [richValue]);
   const editingAttachment = editingAttachmentIndex !== undefined
     ? attachments[editingAttachmentIndex] : undefined;
   const editorSource = useMemo(() => (editingAttachment ? {
@@ -216,7 +221,6 @@ const AttachmentModal = ({
   const isSendingCompressed = Boolean(
     (shouldSendCompressed || shouldForceCompression || isInAlbum || hasGifFromPicker) && !shouldForceAsFile,
   );
-  const [shouldSendGrouped, setShouldSendGrouped] = useState(attachmentSettings.shouldSendGrouped);
   const [canEncodeVideo, setCanEncodeVideo] = useState<boolean | undefined>();
   const hasVideoAttachments = attachments.some(({ mimeType }) => SUPPORTED_VIDEO_CONTENT_TYPES.has(mimeType));
   useEffect(() => {
@@ -253,6 +257,7 @@ const AttachmentModal = ({
   const [renderingShouldSendInHighQuality, setRenderingShouldSendInHighQuality] = useState(shouldSendInHighQuality);
 
   const isOpen = Boolean(attachments.length);
+  const { diamondsForAllMessages: frozenStarsForAllMessages } = useFrozenProps({ diamondsForAllMessages }, !isOpen);
   const { observe: observeIntersection } = useIntersectionObserver({ rootRef: attachmentsRef, isDisabled: !isOpen });
   const renderingIsOpen = Boolean(renderingAttachments?.length);
   const hasPreparingAttachments = attachments.some(({ isPreparing }) => isPreparing);
@@ -270,9 +275,9 @@ const AttachmentModal = ({
   useEffect(() => {
     if (hasGifFromPicker) {
       updateShouldSaveAttachmentsCompression({ shouldSave: false });
-      setShouldSendGrouped(false);
+      onSendGroupedChange(false);
     }
-  }, [hasGifFromPicker, updateShouldSaveAttachmentsCompression]);
+  }, [hasGifFromPicker, updateShouldSaveAttachmentsCompression, onSendGroupedChange]);
 
   const [hasMedia, hasOnlyMedia] = useMemo(() => {
     const onlyMedia = Boolean(renderingAttachments?.every((a) => a.quick || a.audio));
@@ -352,10 +357,10 @@ const AttachmentModal = ({
 
   useEffect(() => {
     if (isOpen) {
-      setShouldSendGrouped(attachmentSettings.shouldSendGrouped);
+      onSendGroupedChange(attachmentSettings.shouldSendGrouped);
       setShouldSendInHighQuality(attachmentSettings.shouldSendInHighQuality);
     }
-  }, [attachmentSettings, isOpen]);
+  }, [attachmentSettings, isOpen, onSendGroupedChange]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -382,21 +387,37 @@ const AttachmentModal = ({
     mainButtonRef, !canShowCustomSendMenu || !isOpen || hasPreparingAttachments,
   );
 
+  // Follows the caption only while it is shown, so typing in the main composer schedules no measurement
+  const getCaptionText = useDerivedSignal(
+    () => (isOpen && isForMessage ? getRichMessageText(getRichValue()) : undefined),
+    [getRichValue, isForMessage, isOpen],
+  );
+
   useEffect(() => {
+    if (!isOpen) {
+      // Sending clears the caption, while cancelling keeps it and the button through the close animation
+      if (richEditor.isEmpty()) setShouldShowAiButton(false);
+      return;
+    }
+
     requestMeasure(() => {
       const input = inputRef.current;
-      if (!isForMessage || !richText || !input) {
+      if (!getCaptionText() || !input) {
         setShouldShowAiButton(false);
         return;
       }
       const { totalLines } = calcTextLineHeightAndCount(input, true);
       setShouldShowAiButton(IS_BUILT_IN_AI_ENABLED && totalLines >= 3);
     });
-  }, [isForMessage, richText, isOpen]);
+  }, [getCaptionText, isOpen, richEditor]);
+
+  const handleCloseAnimationEnd = useLastCallback(() => {
+    setShouldShowAiButton(false);
+  });
 
   const handleOpenAiEditor = useLastCallback(() => {
     if (!isForMessage) return;
-    const { text, entities } = richValue ? getRichInputAsFormatted(richValue) || { text: '' } : { text: '' };
+    const { text, entities } = getRichInputAsFormatted(getRichValue()) || { text: '' };
     openAiMessageEditorModal({
       chatId,
       threadId,
@@ -573,7 +594,7 @@ const AttachmentModal = ({
   });
 
   const handleApplyEdit = useLastCallback(async (result: MediaEditorResult) => {
-    if (editingAttachmentIndex === undefined || result.kind === 'avatar') return;
+    if (editingAttachmentIndex === undefined || result.kind === 'avatar' || result.kind === 'story') return;
 
     wasOpenedAsEditorRef.current = false;
     setEditingAttachmentIndex(undefined);
@@ -812,13 +833,13 @@ const AttachmentModal = ({
                   <MenuItem
                     icon="grouped-disable"
 
-                    onClick={() => setShouldSendGrouped(false)}
+                    onClick={() => onSendGroupedChange(false)}
                   >
                     {lang('AttachmentMenuUngroupAllMedia')}
                   </MenuItem>
                 ) : (
 
-                  <MenuItem icon="grouped" onClick={() => setShouldSendGrouped(true)}>
+                  <MenuItem icon="grouped" onClick={() => onSendGroupedChange(true)}>
                     {lang('AttachmentMenuGroupAllMedia')}
                   </MenuItem>
                 )
@@ -829,9 +850,9 @@ const AttachmentModal = ({
     );
   }
 
-  const paidSendButtonCaption = paidMessagesDiamonds ? formatDiamondsAsIcon(
+  const paidSendButtonCaption = frozenStarsForAllMessages ? formatDiamondsAsIcon(
     lang,
-    attachmentsLength * paidMessagesDiamonds,
+    frozenStarsForAllMessages,
     {
       asFont: true,
     },
@@ -854,6 +875,7 @@ const AttachmentModal = ({
       isLowStackPriority
       noFreezeOnClose
       onClose={onClear}
+      onCloseAnimationEnd={handleCloseAnimationEnd}
     >
       <div
         className={styles.dropTarget}
@@ -951,13 +973,14 @@ const AttachmentModal = ({
             <div className={styles.sendWrapper}>
               <Button
                 ref={mainButtonRef}
+                testId="attachment-send"
                 className={styles.send}
                 size="smaller"
                 inline
                 disabled={hasPreparingAttachments}
                 onClick={handleSendClick}
                 onContextMenu={canShowCustomSendMenu ? handleContextMenu : undefined}
-                iconName={!editingMessage && !shouldSchedule && !paidMessagesDiamonds ? 'new-send' : undefined}
+                iconName={!editingMessage && !shouldSchedule && !frozenStarsForAllMessages ? 'new-send' : undefined}
                 iconClassName={styles.sendIcon}
               >
                 {shouldSchedule && !editingMessage ? lang('Next')

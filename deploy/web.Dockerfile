@@ -9,7 +9,7 @@ RUN test "$PREVIOUS_WEB_IMAGE" != scratch \
 RUN apk add --no-cache git bash
 WORKDIR /app
 COPY . .
-RUN rm -f .npmrc .node-version .nvmrc && npm ci
+RUN rm -f .npmrc .node-version .nvmrc && npm_config_allow_git=root npm ci
 ARG ANSIBLE_API_ID
 ARG ANSIBLE_API_HASH
 ARG SOURCE_REVISION

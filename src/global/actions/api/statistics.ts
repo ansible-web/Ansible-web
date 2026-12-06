@@ -2,18 +2,15 @@ import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { callApi } from '../../../api/gramjs';
 import { addActionHandler, getGlobal, setGlobal } from '../../index';
 import {
-  updateChannelMonetizationStatistics,
   updateMessageStatistics,
   updateStatistics,
   updateStatisticsGraph,
   updateStoryStatistics,
-  updateVerifyMonetizationModal,
 } from '../../reducers';
 import {
   selectChat,
   selectChatFullInfo,
   selectChatMessages,
-  selectPeer,
   selectPeerStory,
   selectTabState,
 } from '../../selectors';
@@ -57,28 +54,6 @@ addActionHandler('loadStatistics', async (global, actions, payload): Promise<voi
       });
     }
   }
-});
-
-addActionHandler('loadChannelMonetizationStatistics', async (global, actions, payload): Promise<void> => {
-  const {
-    peerId, tabId = getCurrentTabId(),
-  } = payload;
-  const peer = selectPeer(global, peerId);
-  const chatFullInfo = selectChatFullInfo(global, peerId);
-  if (!peer) {
-    return;
-  }
-
-  const dcId = chatFullInfo?.statisticsDcId;
-  const stats = await callApi('fetchChannelMonetizationStatistics', { peer, dcId });
-
-  if (!stats) {
-    return;
-  }
-
-  global = getGlobal();
-  global = updateChannelMonetizationStatistics(global, stats, tabId);
-  setGlobal(global);
 });
 
 addActionHandler('loadMessageStatistics', async (global, actions, payload): Promise<void> => {
@@ -237,42 +212,4 @@ addActionHandler('loadStoryPublicForwards', async (global, actions, payload): Pr
     nextOffset,
   }, tabId);
   setGlobal(global);
-});
-
-addActionHandler('processMonetizationRevenueWithdrawalUrl', async (global, actions, payload): Promise<void> => {
-  const {
-    peerId, currentPassword, tabId = getCurrentTabId(),
-  } = payload;
-
-  global = updateVerifyMonetizationModal(global, {
-    isLoading: true,
-  }, tabId);
-  setGlobal(global);
-
-  const peer = selectPeer(global, peerId);
-  if (!peer) {
-    return;
-  }
-
-  const result = await callApi('fetchMonetizationRevenueWithdrawalUrl', { peer, currentPassword });
-
-  if (!result) {
-    return;
-  }
-
-  global = getGlobal();
-  global = updateVerifyMonetizationModal(global, {
-    isLoading: false,
-    errorKey: 'error' in result ? result.messageKey : undefined,
-  }, tabId);
-  setGlobal(global);
-
-  if ('url' in result) {
-    actions.openUrl({
-      url: result.url,
-      tabId,
-      ignoreDeepLinks: true,
-    });
-    actions.closeMonetizationVerificationModal({ tabId });
-  }
 });

@@ -228,6 +228,11 @@ export interface LangPair {
   'CallRateLabel': undefined;
   'CallRateComment': undefined;
   'Send': undefined;
+  'ActionBotInviteUnknown': undefined;
+  'BotInviteToBot': undefined;
+  'BotInviteButton': undefined;
+  'BotInviteSentMany': undefined;
+  'BotInviteReportSpam': undefined;
   'RequestPeerRequirements': undefined;
   'RequestPeerReqPremium': undefined;
   'RequestPeerReqNoPremium': undefined;
@@ -540,6 +545,9 @@ export interface LangPair {
   'EditFolder': undefined;
   'FilterEditFolders': undefined;
   'FilterMenuDelete': undefined;
+  'FilterShowUnread': undefined;
+  'FilterShowAllChats': undefined;
+  'FilterUnreadChatsShown': undefined;
   'FilterShare': undefined;
   'AutoDeleteMessages': undefined;
   'AutoDeleteSettingsInfo': undefined;
@@ -745,6 +753,7 @@ export interface LangPair {
   'SettingsPerformanceComposer': undefined;
   'SettingsPerformanceContextAnimation': undefined;
   'SettingsPerformanceContextBlur': undefined;
+  'SettingsPerformanceGlassEffect': undefined;
   'SettingsPerformanceRightColumn': undefined;
   'SettingsPerformanceTextStreaming': undefined;
   'SettingsPerformanceAnimatedEmoji': undefined;
@@ -1171,6 +1180,8 @@ export interface LangPair {
   'AttachLiveLocation': undefined;
   'AttachGiveaway': undefined;
   'AttachGiveawayResults': undefined;
+  'PreviewSelfDestructPhoto': undefined;
+  'PreviewSelfDestructVideo': undefined;
   'ServiceNotifications': undefined;
   'Bot': undefined;
   'BotStatusApp': undefined;
@@ -1289,6 +1300,9 @@ export interface LangPair {
   'SettingsPasscodeStart1': undefined;
   'SettingsPasscodeStart2': undefined;
   'PasscodeTooManyAttempts': undefined;
+  'PasscodeStrengthLow': undefined;
+  'PasscodeStrengthMedium': undefined;
+  'PasscodeStrengthHigh': undefined;
   'PasscodeUsePasskey': undefined;
   'PasscodePasskeyTitle': undefined;
   'PasscodePasskeyName': undefined;
@@ -1765,6 +1779,7 @@ export interface LangPair {
   'ViewButtonGiftUnique': undefined;
   'ViewButtonInstantView': undefined;
   'ViewButtonAiStyle': undefined;
+  'ViewButtonBotInvite': undefined;
   'AuthContinueOnThisLanguage': undefined;
   'Share': undefined;
   'GiftSortByDate': undefined;
@@ -1936,6 +1951,7 @@ export interface LangPair {
   'ButtonBuyDiamonds': undefined;
   'TitleConfirmPayment': undefined;
   'ButtonUndo': undefined;
+  'PaidMessagePriceChanged': undefined;
   'ConfirmRemoveMessageFee': undefined;
   'NoPaidTokenInvalid': undefined;
   'NoPaidTokenUserInvalid': undefined;
@@ -2129,6 +2145,7 @@ export interface LangPair {
   'Brush': undefined;
   'Neon': undefined;
   'Eraser': undefined;
+  'Eyedropper': undefined;
   'AspectRatio': undefined;
   'AspectRatioFree': undefined;
   'AspectRatioOriginal': undefined;
@@ -2467,6 +2484,15 @@ export interface LangPair {
   'AiToneLimitReached': undefined;
   'AiMessageEditorFrom': undefined;
   'AiMessageEditorTo': undefined;
+  'AiAlwaysUseTitle': undefined;
+  'AiAlwaysUseFooter': undefined;
+  'AiAlwaysUseSummaryEmoji': undefined;
+  'AiAlwaysUseLeftChatNotSent': undefined;
+  'AiAlwaysUseErrorGeneric': undefined;
+  'AiAlwaysUseErrorLimit': undefined;
+  'AiAlwaysUseErrorNoStyle': undefined;
+  'AiAlwaysUseSendAsWritten': undefined;
+  'AiAlwaysUseStopRewriting': undefined;
   'ButtonHelp': undefined;
   'PollModalQuestionTitle': undefined;
   'PollModalOptionsTitle': undefined;
@@ -3057,6 +3083,71 @@ export interface LangPair {
   'StoryRepliesLockedButton': undefined;
   'StorySave': undefined;
   'StoryStatistics': undefined;
+  'StoryBoostsRequired': undefined;
+  'StoryLiveAlready': undefined;
+  'StoryUploadFailed': undefined;
+  'StoryNewTitle': undefined;
+  'StoryPosted': undefined;
+  'StoryPost': undefined;
+  'StoryAdd': undefined;
+  'StoryUploadRetry': undefined;
+  'StoryCanceledMaybePosted': undefined;
+  'StoryMaybePosted': undefined;
+  'StoryInvalidFile': undefined;
+  'StoryVideoUnsupported': undefined;
+  'StoryBlocklistEmptyLink': undefined;
+  'StoryBlocklistTitle': undefined;
+  'StoryMentionHiddenTitle': undefined;
+  'StoryMentionHiddenProceed': undefined;
+  'StoryPostAs': undefined;
+  'StoryPeriodHint': undefined;
+  'StoryEntitiesPremium': undefined;
+  'StoryEdit': undefined;
+  'StoryEdited': undefined;
+  'StoryEditPrivacy': undefined;
+  'StorySaveDraft': undefined;
+  'StoryKeepDraft': undefined;
+  'StoryDeleteDraft': undefined;
+  'StoryDraftSaved': undefined;
+  'StoryDraftFailed': undefined;
+  'StoryDraftLost': undefined;
+  'StoryDrafts': undefined;
+  'StoryDraftsEmpty': undefined;
+  'StoryDraftsMenu': undefined;
+  'StorySaveFile': undefined;
+  'StorySaveFileDone': undefined;
+  'StorySaveFileFailed': undefined;
+  'StoryPreparingVideo': undefined;
+  'StoryRepost': undefined;
+  'StoryRepostToStory': undefined;
+  'StoryAlbumsAll': undefined;
+  'StoryNewAlbum': undefined;
+  'StoryNewAlbumTitle': undefined;
+  'StoryNewAlbumText': undefined;
+  'StoryNewAlbumPlaceholder': undefined;
+  'StoryNewAlbumCreate': undefined;
+  'StoryShareFailed': undefined;
+  'StoryEditLoadFailed': undefined;
+  'StoryWidgetLink': undefined;
+  'StoryWidgetLinkPlaceholder': undefined;
+  'StoryWidgetReaction': undefined;
+  'StoryWidgetWeather': undefined;
+  'StoryWidgetChangeReaction': undefined;
+  'StoryWidgetFlip': undefined;
+  'StoryWidgetOpaque': undefined;
+  'StoryWidgetSemiTransparent': undefined;
+  'StoryLinkPremium': undefined;
+  'StoryReactionsLimitPremium': undefined;
+  'StoryWeatherFailed': undefined;
+  'ShareYouLocationUnable': undefined;
+  'StoryMusicLoadFailed': undefined;
+  'StoryMusicUnsupported': undefined;
+  'StoryVolumeUnsupported': undefined;
+  'StoryKeepChannel': undefined;
+  'StoryKeepGroup': undefined;
+  'StoryPrivacyHeader': undefined;
+  'StoryAllowScreenshots': undefined;
+  'StoryFrameHint': undefined;
   'SuggestAnimatedEmoji': undefined;
   'SupportStatus': undefined;
   'AnsiblePremiumUserGiftedPremiumDialogSubtitle': undefined;
@@ -3341,6 +3432,19 @@ export interface LangPair {
   'DiamondsIntroTransactionAnsibleBotApiTitle': undefined;
   'SearchPublicPosts': undefined;
   'WalletAddressCopied': undefined;
+  'FilterNoUnreadChats': undefined;
+  'FilterNoUnreadChatsText': undefined;
+  'GiftRibbonSold': undefined;
+  'GiftMessagePreviewInChat': undefined;
+  'GiftMessageMakeMessagePublic': undefined;
+  'GiftMessagePublicHint': undefined;
+  'GiftMessageHint': undefined;
+  'GiftMessageAddHint': undefined;
+  'GiftMessageSendNow': undefined;
+  'GiftResaleFilterForStars': undefined;
+  'GiftResaleFilterForTon': undefined;
+  'GiftResaleFilterFromFragment': undefined;
+  'ErrorTransactionCreation': undefined;
 }
 
 export interface LangPairWithVariables<V = LangVariable> {
@@ -3472,6 +3576,45 @@ export interface LangPairWithVariables<V = LangVariable> {
   };
   'ActionManagedBotCreatedYou': {
     'bot': V;
+  };
+  'ActionBotInvite': {
+    'user': V;
+  };
+  'ProfileBotInvitedBy': {
+    'user': V;
+  };
+  'ProfileBotCurrentOwner': {
+    'owner': V;
+  };
+  'BotInviteTitle': {
+    'bot': V;
+  };
+  'BotInviteDone': {
+    'user': V;
+    'bot': V;
+  };
+  'BotInviteAlreadyStarted': {
+    'user': V;
+    'bot': V;
+  };
+  'BotInviteAlreadyStartedMany': {
+    'bot': V;
+  };
+  'BotInviteFailed': {
+    'bot': V;
+  };
+  'BotInviteNotOwner': {
+    'bot': V;
+  };
+  'BotInvitePaneText': {
+    'user': V;
+  };
+  'BotInvitePaneTextOwner': {
+    'user': V;
+    'owner': V;
+  };
+  'BotInviteReportConfirm': {
+    'user': V;
   };
   'RequestPeerConfirm': {
     'peer': V;
@@ -5209,6 +5352,23 @@ export interface LangPairWithVariables<V = LangVariable> {
     'usedBy': V;
     'createdBy': V;
   };
+  'AiAlwaysUseSummary': {
+    'value': V;
+  };
+  'AiAlwaysUseStyledLanguage': {
+    'style': V;
+    'language': V;
+  };
+  'AiAlwaysUseSummaryWithEmoji': {
+    'value': V;
+  };
+  'AiAlwaysUseTurnOff': {
+    'style': V;
+  };
+  'AiAlwaysUseSendLabel': {
+    'label': V;
+    'style': V;
+  };
   'UnofficialSecurityRisk': {
     'peer': V;
   };
@@ -5529,6 +5689,18 @@ export interface LangPairWithVariables<V = LangVariable> {
   'StoryYouMentionedTitle': {
     'user': V;
   };
+  'StoryUploadFailedWithReason': {
+    'error': V;
+  };
+  'StoryBlocklistEmpty': {
+    'link': V;
+  };
+  'StoryBlocklistCount': {
+    'link': V;
+  };
+  'StoryMentionHiddenText': {
+    'users': V;
+  };
   'AnsiblePremiumUserGiftedPremiumOutboundDialogSubtitle': {
     'user': V;
   };
@@ -5617,6 +5789,9 @@ export interface LangPairWithVariables<V = LangVariable> {
   'DiamondsBuyNotEnough': {
     'count': V;
   };
+  'ActionStarGiftAssignedSelf': {
+    'gift': V;
+  };
 }
 
 export interface LangPairPlural {
@@ -5638,7 +5813,28 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
     'user': V;
     'count': V;
   };
+  'LimitReachedStoriesExpiring': {
+    'count': V;
+  };
+  'LimitReachedStoriesExpiringFinal': {
+    'count': V;
+  };
+  'LimitReachedStoriesWeekly': {
+    'count': V;
+  };
+  'LimitReachedStoriesWeeklyFinal': {
+    'count': V;
+  };
+  'LimitReachedStoriesMonthly': {
+    'count': V;
+  };
+  'LimitReachedStoriesMonthlyFinal': {
+    'count': V;
+  };
   'Participants': {
+    'count': V;
+  };
+  'BotInviteLimit': {
     'count': V;
   };
   'RequestPeerSelectLimit': {
@@ -5777,6 +5973,18 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
     'count': V;
   };
   'ChatsPlural': {
+    'count': V;
+  };
+  'PreviewAlbumPhotos': {
+    'count': V;
+  };
+  'PreviewAlbumVideos': {
+    'count': V;
+  };
+  'PreviewAlbumFiles': {
+    'count': V;
+  };
+  'PreviewAlbumMusic': {
     'count': V;
   };
   'LastSeenMinutesAgo': {
@@ -6328,6 +6536,24 @@ export interface LangPairPluralWithVariables<V = LangVariable> {
   'StoryPrivacyOptionPeople': {
     'count': V;
   };
+  'StoryAlbumsCount': {
+    'count': V;
+  };
+  'StoryLinkLimit': {
+    'count': V;
+  };
+  'StoryReactionsLimit': {
+    'count': V;
+  };
+  'StoryPeriodPremium': {
+    'count': V;
+  };
+  'StoryKeepChannelInfo': {
+    'count': V;
+  };
+  'StoryKeepGroupInfo': {
+    'count': V;
+  };
   'UnlockPaidContent': {
     'count': V;
   };
@@ -6410,6 +6636,10 @@ export interface LangKeyGroups {
       | 'UserActionRecordRound'
       | 'UserActionUploadRound'
       | 'CallEmojiKeyTooltip'
+      | 'ActionBotInvite'
+      | 'ProfileBotInvitedBy'
+      | 'BotInvitePaneText'
+      | 'BotInviteReportConfirm'
       | 'ChatListDeleteForEveryone'
       | 'ConversationPinMessagesFor'
       | 'WebAppShareMessageInfo'
@@ -6491,7 +6721,8 @@ export interface LangKeyGroups {
       | 'UserTypingSeveral'
       | 'ActionAddUsersManyYou'
       | 'ActionVideoInvitedManyYou'
-      | 'ComposerTitleForwardFrom';
+      | 'ComposerTitleForwardFrom'
+      | 'StoryMentionHiddenText';
     variables: 'users';
   };
   'eyes': {
@@ -6586,6 +6817,10 @@ export interface LangKeyGroups {
     keys:
       | 'ProfileBotManagedBy'
       | 'ActionManagedBotCreatedYou'
+      | 'BotInviteTitle'
+      | 'BotInviteAlreadyStartedMany'
+      | 'BotInviteFailed'
+      | 'BotInviteNotOwner'
       | 'CreateBotText'
       | 'CreateBotCreatedText'
       | 'CreateBotUnsupported'
@@ -6610,6 +6845,22 @@ export interface LangKeyGroups {
     keys:
       | 'ActionManagedBotCreated';
     variables: 'bot' | 'from';
+  };
+  'owner': {
+    keys:
+      | 'ProfileBotCurrentOwner';
+    variables: 'owner';
+  };
+  'bot,user': {
+    keys:
+      | 'BotInviteDone'
+      | 'BotInviteAlreadyStarted';
+    variables: 'bot' | 'user';
+  };
+  'owner,user': {
+    keys:
+      | 'BotInvitePaneTextOwner';
+    variables: 'owner' | 'user';
   };
   'bot,peer,rights': {
     keys:
@@ -6848,7 +7099,8 @@ export interface LangKeyGroups {
   };
   'error': {
     keys:
-      | 'ErrorUnexpectedMessage';
+      | 'ErrorUnexpectedMessage'
+      | 'StoryUploadFailedWithReason';
     variables: 'error';
   };
   'count': {
@@ -7005,7 +7257,9 @@ export interface LangKeyGroups {
   };
   'value': {
     keys:
-      | 'ScheduleRepeat';
+      | 'ScheduleRepeat'
+      | 'AiAlwaysUseSummary'
+      | 'AiAlwaysUseSummaryWithEmoji';
     variables: 'value';
   };
   'logOut': {
@@ -7059,6 +7313,8 @@ export interface LangKeyGroups {
       | 'CocoonFooterText'
       | 'AiMessageEditorDailyLimitReached'
       | 'GiftPremiumFeaturesTerms'
+      | 'StoryBlocklistEmpty'
+      | 'StoryBlocklistCount'
       | 'CreditsSummaryOptionsAbout'
       | 'MiniAppsDisclaimerButton'
       | 'ReportSponsoredReportedLearn'
@@ -7203,7 +7459,8 @@ export interface LangKeyGroups {
       | 'UniqueStatusWearTitle'
       | 'NotificationGiftIsSale'
       | 'NotificationGiftIsUnlist'
-      | 'GiftAuctionWonNotification';
+      | 'GiftAuctionWonNotification'
+      | 'ActionStarGiftAssignedSelf';
     variables: 'gift';
   };
   'bot,duration': {
@@ -7770,6 +8027,21 @@ export interface LangKeyGroups {
       | 'AiTonePreviewUsedByCreatedBy';
     variables: 'createdBy' | 'usedBy';
   };
+  'language,style': {
+    keys:
+      | 'AiAlwaysUseStyledLanguage';
+    variables: 'language' | 'style';
+  };
+  'style': {
+    keys:
+      | 'AiAlwaysUseTurnOff';
+    variables: 'style';
+  };
+  'label,style': {
+    keys:
+      | 'AiAlwaysUseSendLabel';
+    variables: 'label' | 'style';
+  };
   'language': {
     keys:
       | 'SettingsLanguageDesc'
@@ -7910,7 +8182,14 @@ export interface LangPluralKeyGroups {
   };
   'count': {
     keys:
+      | 'LimitReachedStoriesExpiring'
+      | 'LimitReachedStoriesExpiringFinal'
+      | 'LimitReachedStoriesWeekly'
+      | 'LimitReachedStoriesWeeklyFinal'
+      | 'LimitReachedStoriesMonthly'
+      | 'LimitReachedStoriesMonthlyFinal'
       | 'Participants'
+      | 'BotInviteLimit'
       | 'RequestPeerSelectLimit'
       | 'CreateBotLimitText'
       | 'OnlineCount'
@@ -7956,6 +8235,10 @@ export interface LangPluralKeyGroups {
       | 'JoinRequests'
       | 'ChannelStatsViewsCount'
       | 'ChatsPlural'
+      | 'PreviewAlbumPhotos'
+      | 'PreviewAlbumVideos'
+      | 'PreviewAlbumFiles'
+      | 'PreviewAlbumMusic'
       | 'LastSeenMinutesAgo'
       | 'LastSeenHoursAgo'
       | 'MessageRepeatPeriodEveryMinutes'
@@ -8075,6 +8358,12 @@ export interface LangPluralKeyGroups {
       | 'StoryKeepInfo'
       | 'StoryPrivacyOptionExcludePeople'
       | 'StoryPrivacyOptionPeople'
+      | 'StoryAlbumsCount'
+      | 'StoryLinkLimit'
+      | 'StoryReactionsLimit'
+      | 'StoryPeriodPremium'
+      | 'StoryKeepChannelInfo'
+      | 'StoryKeepGroupInfo'
       | 'UnlockPaidContent'
       | 'UserRestrictionsCanDoUsers'
       | 'Views'

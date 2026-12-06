@@ -62,8 +62,6 @@ export function selectRightColumnContentKey<T extends GlobalState>(
     RightColumnContent.Statistics
   ) : tabState.boostStatistics ? (
     RightColumnContent.BoostStatistics
-  ) : tabState.monetizationStatistics ? (
-    RightColumnContent.MonetizationStatistics
   ) : tabState.newChatMembersProgress !== NewChatMembersProgress.Closed ? (
     RightColumnContent.AddingMembers
   ) : tabState.chatInfo.isOpen && tabState.messageLists.length ? (
@@ -227,6 +225,26 @@ export function selectPerformanceSettingsValue<T extends GlobalState>(
   key: PerformanceTypeKey,
 ) {
   return selectPerformanceSettings(global)[key];
+}
+
+export function selectActiveReactions<T extends GlobalState>(
+  global: T,
+  ...[tabId = getCurrentTabId()]: TabArgs<T>
+) {
+  return selectTabState(global, tabId).activeReactions;
+}
+
+export function selectAreReactionEffectsEnabled<T extends GlobalState>(global: T) {
+  return selectPerformanceSettingsValue(global, 'reactionEffects');
+}
+
+// A new object on every call, for `useShallowSelector`
+export function selectReactionsInfo<T extends GlobalState>(global: T) {
+  return {
+    availableReactions: global.reactions.availableReactions,
+    genericEffects: global.genericEmojiEffects,
+    withEffects: selectAreReactionEffectsEnabled(global),
+  };
 }
 
 export function selectCanAutoPlayMedia<T extends GlobalState>(global: T, message: ApiMessage | ApiSponsoredMessage) {

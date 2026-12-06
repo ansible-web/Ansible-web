@@ -11,8 +11,8 @@ import useLastCallback from '../../../hooks/useLastCallback';
 
 import DiamondIcon from '../../common/icons/DiamondIcon';
 import Island, { IslandDescription } from '../../gili/layout/Island';
+import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Checkbox from '../../ui/Checkbox';
-import ListItem from '../../ui/ListItem';
 
 type OwnProps = {
   visibility?: PrivacyVisibility;
@@ -57,12 +57,12 @@ const SettingsPrivacyLastSeen = ({
         </>
       )}
       <Island>
-        <ListItem
-          leftElement={<DiamondIcon className="icon ListItem-main-icon" type="premium" size="big" />}
+        <Row
+          before={<RowIcon><DiamondIcon className="icon" type="premium" size="big" /></RowIcon>}
+          title={isCurrentUserPremium ? lang('PrivacyLastSeenPremiumForPremium') : lang('PrivacyLastSeenPremium')}
+          dividerInset={RowDividerInset.IconRegular}
           onClick={handleOpenPremiumModal}
-        >
-          {isCurrentUserPremium ? lang('PrivacyLastSeenPremiumForPremium') : lang('PrivacyLastSeenPremium')}
-        </ListItem>
+        />
       </Island>
       <IslandDescription dir={lang.isRtl ? 'rtl' : undefined}>
         {isCurrentUserPremium

@@ -1,5 +1,4 @@
 export { default as MediaViewer } from '../components/mediaViewer/MediaViewer';
-export { default as StoryViewer } from '../components/story/StoryViewer';
 
 export { default as ForwardRecipientPicker } from '../components/main/ForwardRecipientPicker';
 export { default as DraftRecipientPicker } from '../components/main/DraftRecipientPicker';
@@ -31,7 +30,6 @@ export { default as BirthdaySetupModal } from '../components/modals/birthday/Bir
 
 export { default as AboutAdsModal } from '../components/modals/aboutAds/AboutAdsModal';
 export { default as AboutMonetizationModal } from '../components/common/AboutMonetizationModal';
-export { default as VerificationMonetizationModal } from '../components/common/VerificationMonetizationModal';
 export { default as EmojiStatusAccessModal } from '../components/modals/emojiStatusAccess/EmojiStatusAccessModal';
 export { default as LocationAccessModal } from '../components/modals/locationAccess/LocationAccessModal';
 export { default as MediaAccessModal } from '../components/modals/mediaAccess/MediaAccessModal';
@@ -124,3 +122,5 @@ export { default as TwoFaCheckModal } from '../components/modals/twoFaCheck/TwoF
 export { default as QuickChatPickerModal } from '../components/modals/quickChatPicker/QuickChatPickerModal';
 export { default as RequestPeerModal } from '../components/modals/requestPeer/RequestPeerModal';
 export { default as BotCreationModal } from '../components/modals/botCreation/BotCreationModal';
+
+export { default as BotInviteModal } from '../components/modals/botInvite/BotInviteModal';

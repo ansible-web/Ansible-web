@@ -23,6 +23,7 @@ import {
   clearLegacyEncryptedSession,
   clearLegacyEncryptedSessionIfAllowed,
   clearPlaintextSessionStorage,
+  clearStoryVault,
   collectSessionStorageSnapshot,
   commitPasscodeDisable,
   createPasscode,
@@ -67,6 +68,10 @@ import {
 } from '../../../util/pushNotifications';
 import { getPendingWebLogin } from '../../../util/routing';
 import { clearAllStoredSessions, storeSession, updateSessionUserId } from '../../../util/sessions';
+import {
+  clearPlaintextStoryRecords, restoreStoryRecordsFromPasscode, stageStoryRecords,
+} from '../../../util/storyDrafts';
+import { cancelAllStoryUploads } from '../../../util/storyUploadQueue';
 import {
   clearLockScreenWallpaperBlobs,
   clearPlaintextWallpaperBlobs,
@@ -131,7 +136,7 @@ addActionHandler('setPasscode', async (global, actions, payload): Promise<void> 
       localStorage.setItem(IS_SCREEN_LOCKED_CACHE_KEY, 'enabling');
       global = getGlobal();
       const snapshots = await collectGlobalSnapshots(global);
-      const context = await createPasscode(passcode, snapshots);
+      const context = await createPasscode(passcode, snapshots, await stageStoryRecords());
       setupGeneration = context.generation;
       await finishPasscodeSetup(context);
     });
@@ -192,6 +197,7 @@ addActionHandler('clearPasscode', async (global, actions): Promise<void> => {
       global = getGlobal();
       await restoreGlobalCaches(global);
       await restoreWallpaperBlobsFromPasscode();
+      await restoreStoryRecordsFromPasscode();
       await restoreSessionsToPersistentStorage(generation);
       await clearLegacyEncryptedSession();
       if (!await commitPasscodeDisable(generation) && await loadPasscodeMeta()) {
@@ -243,6 +249,10 @@ addActionHandler('lockScreen', async (global): Promise<void> => {
   let lockCurrentTabPromise: Promise<void> | undefined;
   try {
     await requestPasscodeStateLock(async () => {
+      // The passcode may be turned off while this waits for the lock, and then there is nothing to lock
+      const meta = await loadPasscodeMeta();
+      if (!meta) return;
+
       const dek = getDek();
       const generation = getDekGeneration();
       if (!dek || !generation) {
@@ -251,8 +261,7 @@ addActionHandler('lockScreen', async (global): Promise<void> => {
         return;
       }
 
-      const meta = await loadPasscodeMeta();
-      if (!meta || meta.generation !== generation) {
+      if (meta.generation !== generation) {
         throw new PasscodeDataCorruptedError('[passcode] Passcode state changed while locking');
       }
       if (meta.isDisabling) return;
@@ -721,7 +730,9 @@ async function unlockLegacySession(passcode: string) {
       if (await loadPasscodeMeta()) return undefined;
 
       localStorage.setItem(IS_SCREEN_LOCKED_CACHE_KEY, 'enabling');
-      const context = await createPasscode(passcode, await collectGlobalSnapshots(legacyGlobal));
+      const context = await createPasscode(
+        passcode, await collectGlobalSnapshots(legacyGlobal), await stageStoryRecords(),
+      );
       migrationGeneration = context.generation;
       await finishPasscodeSetup(context);
       await clearLegacyEncryptedSessionIfAllowed().catch(() => undefined);
@@ -748,6 +759,8 @@ async function failClosedAfterPasscodeSetup(expectedGeneration?: string) {
   return requestPasscodeStateLock(async () => {
     const meta = await loadPasscodeMeta();
     if (!meta || !expectedGeneration || meta.generation !== expectedGeneration) {
+      // Story records staged for a passcode that wasn't saved can't be read
+      if (!meta) await clearStoryVault().catch(() => undefined);
       forgetDek(expectedGeneration);
       return false;
     }
@@ -763,6 +776,7 @@ async function lockPasscodeStateAfterFailure(generation: string, dek?: ArrayBuff
   localStorage.setItem(IS_SCREEN_LOCKED_CACHE_KEY, 'true');
   await removeAllGlobalCaches().catch(() => undefined);
   await clearPlaintextWallpaperBlobs().catch(() => undefined);
+  await clearPlaintextStoryRecords().catch(() => undefined);
   await purgePasscodeCaches().catch(() => undefined);
   broadcastPasscodeState(dek, generation);
   forgetDek(generation);
@@ -779,6 +793,7 @@ async function finishPasscodeSetup({
 
 async function protectPasscodeStorage() {
   await encryptWallpaperBlobs();
+  await clearPlaintextStoryRecords();
   let global = getGlobal();
   await updateLockScreenWallpaperCache(global).catch(logPasscodeWarning);
   global = getGlobal();
@@ -964,6 +979,7 @@ async function applyUnlockedState(
 
 async function lockCurrentTab() {
   interruptWebLogin();
+  cancelAllStoryUploads();
   setPasscodeSettings({
     isScreenLocked: true,
     invalidAttemptsCount: 0,

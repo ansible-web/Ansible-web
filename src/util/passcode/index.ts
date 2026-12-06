@@ -45,12 +45,42 @@ const LEGACY_SESSION_KEY = 'sessionEncrypted';
 const LEGACY_GLOBAL_KEY = 'globalEncrypted';
 const LEGACY_SHARED_STATE_KEY = 'sharedStateEncrypted';
 
+const STORIES_VAULT_KEY_PREFIX = 'storiesVault_';
+
+const STORY_CHUNKS_VAULT_KEY_PREFIX = 'storyChunksVault_';
+
+const STORY_CHUNK_SIZE = 4 * 1024 ** 2;
+
 type GlobalSnapshot = {
   globalJson: string;
   slot: number;
 };
 
 type PasscodeMetaUpdate = Partial<PasscodeMeta> | ((meta: PasscodeMeta) => Partial<PasscodeMeta>);
+
+export type StoryVaultIndex = {
+  slot: number;
+  recordKey: string;
+  data: ArrayBuffer;
+};
+
+export type StoryVaultBlob = {
+  id: string;
+  key: number[];
+  chunkCount: number;
+};
+
+export type StoryVaultContext = {
+  dek: ArrayBuffer;
+  generation: string;
+};
+
+type StoryVaultEntry = {
+  slot: number;
+  recordKey: string;
+  // Present only on the chunks of a record's blob
+  blobId?: string;
+};
 
 type SessionChanges = {
   changedKeys: string[];
@@ -158,6 +188,7 @@ export async function commitPasscodeDisable(generation: string) {
 
   forgetDek(generation);
   await removeVaultGeneration(generation);
+  await clearStoryVault().catch(() => undefined);
   return true;
 }
 
@@ -180,14 +211,16 @@ async function updatePasscodeMetaWhen(
   return isUpdated;
 }
 
-export async function createPasscode(passcode: string, globalSnapshots: GlobalSnapshot[]) {
+export async function createPasscode(
+  passcode: string, globalSnapshots: GlobalSnapshot[], storyIndexes: StoryVaultIndex[],
+) {
   if (!globalSnapshots.length) {
     throw new PasscodeDataCorruptedError('[passcode] Missing global snapshot');
   }
 
   const { dek, generation, meta } = await createPasscodeContext(passcode, 0);
   const sessionSnapshot = collectSessionStorageSnapshot();
-  const entries = await encryptVaultEntries(dek, generation, sessionSnapshot, globalSnapshots, []);
+  const entries = await encryptVaultEntries(dek, generation, sessionSnapshot, globalSnapshots, [], storyIndexes);
 
   await PASSCODE_IDB_STORE.setMany([
     [PASSCODE_META_KEY, meta],
@@ -208,6 +241,7 @@ async function changePasscodeNow(passcode: string) {
   const sessionSnapshot = await decryptSessionsVault();
   const globalSnapshots = await readGlobalSnapshots(currentContext);
   const wallpaperBlobs = await readWallpaperBlobs(currentContext);
+  const storyIndexes = await readStoryIndexes(currentContext);
 
   const { dek, generation, meta } = await createPasscodeContext(
     passcode,
@@ -215,7 +249,7 @@ async function changePasscodeNow(passcode: string) {
     currentContext.meta.autolockDuration,
   );
   const entries = await encryptVaultEntries(
-    dek, generation, sessionSnapshot, globalSnapshots, wallpaperBlobs,
+    dek, generation, sessionSnapshot, globalSnapshots, wallpaperBlobs, storyIndexes,
   );
 
   const latestMeta = await loadPasscodeMeta();
@@ -693,6 +727,111 @@ async function getGlobalVaultKeys(generation?: string) {
   return getVaultKeys(getGlobalsVaultKeyPrefix(generation));
 }
 
+export async function loadWritableStoryVaultContext(): Promise<StoryVaultContext | undefined> {
+  if (!await loadPasscodeMeta()) return undefined;
+
+  const { dek, generation, meta } = await loadCurrentDekContext();
+  if (meta.isLocked || meta.isDisabling) {
+    throw new PasscodeDataCorruptedError('[passcode] Story vault is not writable');
+  }
+
+  return { dek, generation };
+}
+
+// A save started while unlocked finishes after a lock with the key it started with, as session changes do
+export async function writeStoryVaultIndex(
+  slot: number, recordKey: string, data: ArrayBuffer, { dek, generation }: StoryVaultContext,
+) {
+  const meta = await loadPasscodeMeta();
+  if (meta?.generation !== generation || meta.isDisabling) {
+    throw new PasscodeDataCorruptedError('[passcode] Story vault is not writable');
+  }
+
+  const key = await importAesKey(dek);
+  const storageKey = getStoryVaultKey(generation, slot, recordKey);
+  await PASSCODE_IDB_STORE.set(storageKey, await encryptVaultData(data, key, generation, storageKey));
+}
+
+export async function readStoryVaultIndexes(slot?: number) {
+  const context = await loadCurrentDekContext();
+  if (context.meta.isLocked) {
+    throw new PasscodeDataCorruptedError('[passcode] Story vault is locked');
+  }
+
+  return readStoryIndexes(context, slot);
+}
+
+// A blob has a key of its own, kept in its record's entry, so a passcode change re-encrypts only the entries
+export async function writeStoryVaultBlob(slot: number, recordKey: string, blobId: string, blob: Blob) {
+  const rawKey = crypto.getRandomValues(new Uint8Array(DEK_LENGTH));
+  const key = await importAesKey(rawKey.buffer);
+  const chunkCount = Math.ceil(blob.size / STORY_CHUNK_SIZE);
+
+  for (let index = 0; index < chunkCount; index++) {
+    const storageKey = getStoryChunkVaultKey(slot, recordKey, blobId, index);
+    const chunk = await blob.slice(index * STORY_CHUNK_SIZE, (index + 1) * STORY_CHUNK_SIZE).arrayBuffer();
+    await PASSCODE_IDB_STORE.set(storageKey, await aesEncrypt(chunk, key, buildStoryChunkAad(storageKey)));
+  }
+
+  return { id: blobId, key: Array.from(rawKey), chunkCount } satisfies StoryVaultBlob;
+}
+
+export async function readStoryVaultBlob(slot: number, recordKey: string, { id, key, chunkCount }: StoryVaultBlob) {
+  const blobKey = await importAesKey(toArrayBuffer(key));
+  let blob = new Blob();
+
+  for (let index = 0; index < chunkCount; index++) {
+    const storageKey = getStoryChunkVaultKey(slot, recordKey, id, index);
+    const data = await PASSCODE_IDB_STORE.get<ArrayBuffer>(storageKey);
+    const chunk = data && await aesDecrypt(data, blobKey, buildStoryChunkAad(storageKey)).catch(() => undefined);
+    if (!chunk) throw new PasscodeDataCorruptedError('[passcode] Failed to restore story vault');
+
+    blob = new Blob([blob, chunk]);
+  }
+
+  return blob;
+}
+
+// Needs no key, so records can be removed while the screen is locked
+export async function removeStoryVaultEntries(isRemoved: (entry: StoryVaultEntry) => boolean) {
+  const storageKeys = (await PASSCODE_IDB_STORE.keys()).filter((storageKey): storageKey is string => {
+    const entry = typeof storageKey === 'string' ? parseStoryVaultKey(storageKey) : undefined;
+    return Boolean(entry && isRemoved(entry));
+  });
+
+  if (storageKeys.length) await PASSCODE_IDB_STORE.delMany(storageKeys);
+}
+
+export function clearStoryVault() {
+  return removeStoryVaultEntries(() => true);
+}
+
+function getStoryVaultKeyPrefix(generation?: string) {
+  return generation ? `${STORIES_VAULT_KEY_PREFIX}${generation}_` : STORIES_VAULT_KEY_PREFIX;
+}
+
+function getStoryVaultKey(generation: string, slot: number, recordKey: string) {
+  return `${getStoryVaultKeyPrefix(generation)}${slot}#${recordKey}`;
+}
+
+function getStoryChunkVaultKey(slot: number, recordKey: string, blobId: string, index: number) {
+  return `${STORY_CHUNKS_VAULT_KEY_PREFIX}${slot}#${recordKey}#${blobId}#${index}`;
+}
+
+function parseStoryVaultKey(storageKey: string): StoryVaultEntry | undefined {
+  let path: string;
+  if (storageKey.startsWith(STORIES_VAULT_KEY_PREFIX)) {
+    path = storageKey.slice(storageKey.indexOf('_', STORIES_VAULT_KEY_PREFIX.length) + 1);
+  } else if (storageKey.startsWith(STORY_CHUNKS_VAULT_KEY_PREFIX)) {
+    path = storageKey.slice(STORY_CHUNKS_VAULT_KEY_PREFIX.length);
+  } else {
+    return undefined;
+  }
+
+  const [slot, recordKey, blobId] = path.split('#');
+  return { slot: Number(slot), recordKey, blobId };
+}
+
 async function getVaultKeys(keyPrefix: string) {
   const storageKeys = await PASSCODE_IDB_STORE.keys();
   return storageKeys.filter(
@@ -749,12 +888,39 @@ async function readWallpaperBlobs({ dek, generation }: Awaited<ReturnType<typeof
   return blobs;
 }
 
+async function readStoryIndexes(
+  { dek, generation }: Awaited<ReturnType<typeof loadCurrentDekContext>>, slot?: number,
+) {
+  const prefix = getStoryVaultKeyPrefix(generation);
+  const storageKeys = await getVaultKeys(slot ? `${prefix}${slot}#` : prefix);
+  const entries = await PASSCODE_IDB_STORE.getMany<ArrayBuffer>(storageKeys);
+  const key = await importAesKey(dek);
+  const indexes: StoryVaultIndex[] = [];
+
+  for (let index = 0; index < storageKeys.length; index++) {
+    const entry = entries[index];
+    if (!entry) continue;
+
+    try {
+      const storageKey = storageKeys[index];
+      const { slot: entrySlot, recordKey } = parseStoryVaultKey(storageKey)!;
+      const data = await decryptVaultData(entry, key, generation, storageKey);
+      indexes.push({ slot: entrySlot, recordKey, data });
+    } catch (err) {
+      // A record that fails to decrypt is dropped, and its blob goes with the next cleanup
+    }
+  }
+
+  return indexes;
+}
+
 async function encryptVaultEntries(
   dek: ArrayBuffer,
   generation: string,
   sessionSnapshot: Record<string, string>,
   globalSnapshots: GlobalSnapshot[],
   wallpaperBlobs: Array<[string, Blob]>,
+  storyIndexes: StoryVaultIndex[],
 ) {
   const key = await importAesKey(dek);
   const sessionsStorageKey = getSessionsVaultKey(generation);
@@ -779,6 +945,11 @@ async function encryptVaultEntries(
     ]);
   }
 
+  for (const { slot, recordKey, data } of storyIndexes) {
+    const storageKey = getStoryVaultKey(generation, slot, recordKey);
+    entries.push([storageKey, await encryptVaultData(data, key, generation, storageKey)]);
+  }
+
   return entries;
 }
 
@@ -786,11 +957,13 @@ async function removeVaultGeneration(generation: string) {
   try {
     const wallpaperVaultKeys = await getWallpaperVaultKeys(generation);
     const globalVaultKeys = await getGlobalVaultKeys(generation);
+    const storyVaultKeys = await getVaultKeys(getStoryVaultKeyPrefix(generation));
 
     await PASSCODE_IDB_STORE.delMany([
       getSessionsVaultKey(generation),
       ...globalVaultKeys,
       ...wallpaperVaultKeys,
+      ...storyVaultKeys,
     ]);
   } catch {
     // Old-generation cleanup is best-effort
@@ -836,6 +1009,10 @@ function decryptVaultData(data: ArrayBuffer, key: CryptoKey, generation: string,
 
 function buildVaultAad(generation: string, storageKey: string) {
   return new TextEncoder().encode(`${META_VERSION}:${generation}:${storageKey}`);
+}
+
+function buildStoryChunkAad(storageKey: string) {
+  return new TextEncoder().encode(`${META_VERSION}:${storageKey}`);
 }
 
 function deriveKekFromPasscode(passcode: string, salt: Uint8Array<ArrayBuffer>, iterations: number) {

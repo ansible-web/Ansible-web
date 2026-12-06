@@ -1,10 +1,10 @@
 import { memo, useCallback } from '../../../lib/teact/teact';
 import { getActions, withGlobal } from '../../../global';
 
-import type { ApiDiamondsAmount, ApiTonAmount } from '../../../api/types';
+import type { ApiDiamondsAmount } from '../../../api/types';
 import type { TabState } from '../../../global/types';
 
-import { TON_CURRENCY_CODE } from '../../../config';
+import { STARS_CURRENCY_CODE } from '../../../config';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
 import { formatCurrencyAmountAsText } from '../../../util/localization/format';
 
@@ -18,13 +18,11 @@ export type OwnProps = {
 
 type StateProps = {
   diamondBalance?: ApiDiamondsAmount;
-  tonBalance?: ApiTonAmount;
 };
 
 const PriceConfirmModal = ({
   modal,
   diamondBalance,
-  tonBalance,
 }: OwnProps & StateProps) => {
   const actions = getActions();
 
@@ -37,16 +35,13 @@ const PriceConfirmModal = ({
     }
 
     const { newAmount } = modal;
-    const currentBalance = newAmount.currency === TON_CURRENCY_CODE ? tonBalance : diamondBalance;
-
-    if (currentBalance === undefined) {
+    if (newAmount.currency !== STARS_CURRENCY_CODE || !diamondBalance) {
       actions.closePriceConfirmModal();
       return;
     }
 
-    if (currentBalance.amount < newAmount.amount) {
+    if (diamondBalance.amount < newAmount.amount) {
       actions.openDiamondsBalanceModal({
-        currency: newAmount.currency,
         tabId: getCurrentTabId(),
       });
       actions.closePriceConfirmModal();
@@ -58,13 +53,13 @@ const PriceConfirmModal = ({
       tabId: getCurrentTabId(),
     });
     actions.closePriceConfirmModal();
-  }, [modal, diamondBalance, tonBalance, actions]);
+  }, [modal, diamondBalance, actions]);
 
   const handleClose = useCallback(() => {
     actions.closePriceConfirmModal();
   }, [actions]);
 
-  if (!modal) {
+  if (!modal || modal.newAmount.currency !== STARS_CURRENCY_CODE) {
     return undefined;
   }
 
@@ -91,11 +86,9 @@ const PriceConfirmModal = ({
 
 export default memo(withGlobal<OwnProps>((global): Complete<StateProps> => {
   const diamondBalance = global.stars?.balance;
-  const tonBalance = global.ton?.balance;
 
   return {
     diamondBalance,
-    tonBalance,
   };
 },
 )(PriceConfirmModal));

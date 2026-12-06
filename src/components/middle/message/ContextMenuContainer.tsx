@@ -54,6 +54,7 @@ import {
   selectCanForwardMessage,
   selectCanGift,
   selectCanPlayAnimatedEmojis,
+  selectCanRepostMessageToStory,
   selectCanScheduleUntilOnline,
   selectCanTranslateMessage,
   selectChat,
@@ -104,6 +105,7 @@ export type OwnProps = {
   isOpen: boolean;
   message: ApiMessage;
   album?: IAlbum;
+  albumTargetMessage?: ApiMessage;
   anchor: IAnchorPosition;
   targetHref?: string;
   messageListType: MessageListType;
@@ -138,6 +140,7 @@ type StateProps = {
   canEdit?: boolean;
   canAppendTodoList?: boolean;
   canForward?: boolean;
+  canRepostToStory?: boolean;
   canFaveSticker?: boolean;
   canUnfaveSticker?: boolean;
   canCopy?: boolean;
@@ -192,6 +195,7 @@ const ContextMenuContainer = ({
   messageListType,
   message,
   album,
+  albumTargetMessage,
   poll,
   webPage,
   story,
@@ -217,6 +221,7 @@ const ContextMenuContainer = ({
   isPrivate,
   isCurrentUserPremium,
   canForward,
+  canRepostToStory,
   canBuyPremium,
   canFaveSticker,
   canUnfaveSticker,
@@ -299,6 +304,7 @@ const ContextMenuContainer = ({
     loadRichMessage,
     loadSavedMusicIds,
     toggleMusicInProfile,
+    openMessageStoryPublisher,
   } = getActions();
 
   const lang = useLang();
@@ -599,6 +605,12 @@ const ContextMenuContainer = ({
     closeMenu();
   });
 
+  const handleRepostToStory = useLastCallback(() => {
+    closeMenu();
+    const repostMessage = albumTargetMessage ?? message;
+    openMessageStoryPublisher({ chatId: repostMessage.chatId, messageId: repostMessage.id });
+  });
+
   const handleForward = useLastCallback(() => {
     closeMenu();
     if (album?.messages) {
@@ -830,6 +842,7 @@ const ContextMenuContainer = ({
         canEdit={canEdit}
         canAppendTodoList={canAppendTodoList}
         canForward={canForward}
+        canRepostToStory={canRepostToStory}
         canFaveSticker={canFaveSticker}
         canUnfaveSticker={canUnfaveSticker}
         canCopy={canCopy}
@@ -866,6 +879,7 @@ const ContextMenuContainer = ({
         onPin={handlePin}
         onUnpin={handleUnpin}
         onForward={handleForward}
+        onRepostToStory={handleRepostToStory}
         onDelete={handleDelete}
         onReport={handleReport}
         onFaveSticker={handleFaveSticker}
@@ -914,7 +928,9 @@ const ContextMenuContainer = ({
 };
 
 export default memo(withGlobal<OwnProps>(
-  (global, { message, messageListType, detectedLanguage, threadId }): Complete<StateProps> => {
+  (global, {
+    message, albumTargetMessage, messageListType, detectedLanguage, threadId,
+  }): Complete<StateProps> => {
     const { defaultTags, topReactions, availableReactions } = global.reactions;
 
     const activeDownloads = selectActiveDownloads(global);
@@ -1058,6 +1074,7 @@ export default memo(withGlobal<OwnProps>(
       canEdit: !message.isEphemeral && !isPinned && canEdit,
       canAppendTodoList: !message.isEphemeral && canAppendTodoList,
       canForward: !isScheduled && canForward,
+      canRepostToStory: selectCanRepostMessageToStory(global, albumTargetMessage ?? message),
       canFaveSticker: !message.isEphemeral && !isScheduled && canFaveSticker,
       canUnfaveSticker: !message.isEphemeral && !isScheduled && canUnfaveSticker,
       canCopy: (canCopyNumber || (!isProtected && canCopy)),

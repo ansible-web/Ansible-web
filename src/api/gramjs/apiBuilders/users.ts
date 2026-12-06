@@ -105,6 +105,8 @@ export function buildApiPeerSettings({
   nameChangeDate,
   photoChangeDate,
   chargePaidMessageStars,
+  botInviterId,
+  botOwnerId,
 }: GramJs.PeerSettings): ApiPeerSettings {
   return {
     isAutoArchived: Boolean(autoarchived),
@@ -116,6 +118,8 @@ export function buildApiPeerSettings({
     nameChangeDate,
     photoChangeDate,
     chargedPaidMessageDiamonds: toJSNumber(chargePaidMessageStars),
+    botInviterId: botInviterId !== undefined ? buildApiPeerId(botInviterId, 'user') : undefined,
+    botOwnerId: botOwnerId !== undefined ? buildApiPeerId(botOwnerId, 'user') : undefined,
   };
 }
 

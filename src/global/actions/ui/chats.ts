@@ -86,7 +86,6 @@ addActionHandler('processOpenChatOrThread', (global, actions, payload): ActionRe
 
     global = updateTabState(global, {
       isStatisticsShown: false,
-      monetizationStatistics: undefined,
       boostStatistics: undefined,
       contentToBeScheduled: undefined,
       ...(chatId !== selectTabState(global, tabId).forwardMessages.toChatId && {
@@ -251,6 +250,17 @@ addActionHandler('openNextChat', (global, actions, payload): ActionReturnType =>
   const nextId = orderedIds[position + targetIndexDelta];
 
   actions.openChat({ id: nextId, shouldReplaceHistory: true, tabId });
+});
+
+addActionHandler('toggleChatFolderUnreadOnly', (global, actions, payload): ActionReturnType => {
+  const { folderId, tabId = getCurrentTabId() } = payload;
+  const { unreadOnlyFolderIds = [] } = selectTabState(global, tabId);
+
+  return updateTabState(global, {
+    unreadOnlyFolderIds: unreadOnlyFolderIds.includes(folderId)
+      ? unreadOnlyFolderIds.filter((id) => id !== folderId)
+      : [...unreadOnlyFolderIds, folderId],
+  }, tabId);
 });
 
 addActionHandler('closeDeleteChatFolderModal', (global, actions, payload): ActionReturnType => {

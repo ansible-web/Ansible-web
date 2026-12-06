@@ -66,7 +66,6 @@ interface StateProps {
   canCall?: boolean;
   canMute?: boolean;
   canViewStatistics?: boolean;
-  canViewMonetization?: boolean;
   canViewBoosts?: boolean;
   canShowBoostModal?: boolean;
   canLeave?: boolean;
@@ -96,7 +95,6 @@ const HeaderActions = ({
   canCall,
   canMute,
   canViewStatistics,
-  canViewMonetization,
   canViewBoosts,
   canShowBoostModal,
   canLeave,
@@ -287,6 +285,7 @@ const HeaderActions = ({
               onClick={handleSearchClick}
               ariaLabel={searchLabel}
               iconName="search"
+              testId="chat-search-button"
             />
           )}
           {canCall && (
@@ -340,7 +339,6 @@ const HeaderActions = ({
           canMute={canMute}
           canViewStatistics={canViewStatistics}
           canViewBoosts={canViewBoosts}
-          canViewMonetization={canViewMonetization}
           canShowBoostModal={canShowBoostModal}
           canLeave={canLeave}
           canEnterVoiceChat={canEnterVoiceChat}
@@ -407,7 +405,6 @@ export default memo(withGlobal<OwnProps>(
     const canCreateVoiceChat = ARE_CALLS_SUPPORTED && isMainThread && !chat.isCallActive
       && getHasAdminRight(chat, 'manageCall') && !chat.isMonoforum;
     const canViewStatistics = isMainThread && chatFullInfo?.canViewStatistics;
-    const canViewMonetization = isMainThread && chatFullInfo?.canViewMonetization;
     const canViewBoosts = isMainThread && !chat.isMonoforum
       && (isSuperGroup || isChannel) && (canViewStatistics || getHasAdminRight(chat, 'postStories'));
     const canShowBoostModal = !canViewBoosts && (isSuperGroup || isChannel) && !chat.isMonoforum;
@@ -430,7 +427,6 @@ export default memo(withGlobal<OwnProps>(
       canCall,
       canMute,
       canViewStatistics,
-      canViewMonetization,
       canViewBoosts,
       canShowBoostModal,
       canLeave,

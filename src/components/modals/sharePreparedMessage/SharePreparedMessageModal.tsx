@@ -77,7 +77,8 @@ const SharePreparedMessageModal = ({
     setAutoApprove: setShouldPaidMessageAutoApprove,
     handleWithConfirmation: handleActionWithPaymentConfirmation,
   } = usePaidMessageConfirmation(
-    PAYMENT_DIALOG_KEY, diamondsForSendMessage || 0, isDiamondsBalanceModalOpen, diamondsBalance,
+    PAYMENT_DIALOG_KEY, pendingSendArgs?.peerId, diamondsForSendMessage || 0,
+    isDiamondsBalanceModalOpen, diamondsBalance,
   );
 
   const handleClose = useLastCallback(() => {
@@ -102,6 +103,8 @@ const SharePreparedMessageModal = ({
         threadId: threadId || MAIN_THREAD_ID,
         id: message.result.id,
         queryId: message.result.queryId,
+        confirmedDiamonds: diamondsForSendMessage || 0,
+        webAppKey,
       });
       if (!diamondsForSendMessage) {
         showNotification({
@@ -112,12 +115,6 @@ const SharePreparedMessageModal = ({
           },
         });
       }
-      sendWebAppEvent({
-        webAppKey,
-        event: {
-          eventType: 'prepared_message_sent',
-        },
-      });
       closeSharePreparedMessageModal();
       updateSharePreparedMessageModalSendArgs({ args: undefined });
     }
