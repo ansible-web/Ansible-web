@@ -11,7 +11,7 @@ import type { IconName } from '../../types/icons';
 import type { RegularLangKey } from '../../types/language';
 import { MAIN_THREAD_ID } from '../../api/types';
 
-import { UNMUTE_TIMESTAMP } from '../../config';
+import { SUPPORTS_BOT_INVITES, UNMUTE_TIMESTAMP } from '../../config';
 import {
   getCanAddContact,
   getCanDeleteChat,
@@ -1035,7 +1035,7 @@ export default memo(withGlobal<OwnProps>(
       canTranslate,
       isBlocked: userFullInfo?.isBlocked,
       isBot: Boolean(chatBot),
-      canInviteToBot: Boolean(chatBot?.canEditBot),
+      canInviteToBot: SUPPORTS_BOT_INVITES && Boolean(chatBot?.canEditBot),
       isChatWithSelf,
       savedDialog,
       disallowedGifts: userFullInfo?.disallowedGifts,

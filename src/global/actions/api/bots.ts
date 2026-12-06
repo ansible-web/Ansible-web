@@ -13,7 +13,7 @@ import {
 } from '../../../api/types';
 import { ManagementProgress } from '../../../types';
 
-import { BOT_MANAGER_USERNAME, GENERAL_REFETCH_INTERVAL } from '../../../config';
+import { BOT_MANAGER_USERNAME, GENERAL_REFETCH_INTERVAL, SUPPORTS_BOT_INVITES } from '../../../config';
 import { copyTextToClipboard } from '../../../util/clipboard';
 import { getUsernameFromDeepLink } from '../../../util/deepLinkParser';
 import { getCurrentTabId } from '../../../util/establishMultitabRole';
@@ -1967,6 +1967,8 @@ addActionHandler('createBot', async (global, actions, payload): Promise<void> =>
 });
 
 addActionHandler('openBotInviteModal', async (global, actions, payload): Promise<void> => {
+  if (!SUPPORTS_BOT_INVITES) return;
+
   const { tabId = getCurrentTabId() } = payload;
 
   if (selectIsCurrentUserFrozen(global)) {
@@ -2004,6 +2006,8 @@ addActionHandler('openBotInviteModal', async (global, actions, payload): Promise
 });
 
 addActionHandler('inviteUsersToBot', async (global, actions, payload): Promise<void> => {
+  if (!SUPPORTS_BOT_INVITES) return;
+
   const { userIds, tabId = getCurrentTabId() } = payload;
 
   const modal = selectTabState(global, tabId).botInviteModal;

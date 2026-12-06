@@ -16,7 +16,7 @@ import { MAIN_THREAD_ID } from '../../../api/types';
 import { type BotAppPermissions, ManagementScreens } from '../../../types';
 
 import {
-  MUTE_INDEFINITE_TIMESTAMP, UNMUTE_TIMESTAMP,
+  MUTE_INDEFINITE_TIMESTAMP, SUPPORTS_BOT_INVITES, UNMUTE_TIMESTAMP,
 } from '../../../config';
 import {
   getChatLink,
@@ -831,7 +831,8 @@ export default memo(withGlobal<OwnProps>(
     const botManager = userFullInfo?.botManagerId ? selectUser(global, userFullInfo.botManagerId) : undefined;
     const botInviter = user && !isSavedDialog ? selectBotInviter(global, user.id) : undefined;
     const botInviteOwner = user && !isSavedDialog ? selectBotInviteOwner(global, user.id) : undefined;
-    const canInviteToBot = Boolean(user && isUserBot(user) && user.canEditBot && !isSavedDialog);
+    const canInviteToBot = SUPPORTS_BOT_INVITES
+      && Boolean(user && isUserBot(user) && user.canEditBot && !isSavedDialog);
 
     const chatInviteLink = chatFullInfo?.inviteLink;
     const description = userFullInfo?.bio || chatFullInfo?.about;
