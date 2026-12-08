@@ -429,6 +429,8 @@
   "stats.loadAsyncGraph",
   "channels.deactivateAllUsernames",
   "channels.toggleForum",
+  "channels.getInvitePreview",
+  "channels.setInvitePreview",
   "channels.toggleParticipantsHidden",
   "channels.toggleViewForumAsMessages",
   "photos.uploadContactProfilePhoto",

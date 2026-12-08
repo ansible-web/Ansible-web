@@ -2027,6 +2027,8 @@ export interface LangPair {
   'MonoforumStatus': undefined;
   'MonoforumComposerPlaceholder': undefined;
   'ChannelSendMessage': undefined;
+  'ChannelInvitePreviewTitle': undefined;
+  'ChannelInvitePreviewHelp': undefined;
   'AutomaticTranslation': undefined;
   'ComposerEmbeddedMessageSuggestedPostTitle': undefined;
   'ComposerEmbeddedMessageSuggestedPostDescription': undefined;

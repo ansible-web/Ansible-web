@@ -21,6 +21,8 @@ import useHistoryBack from '../../../hooks/useHistoryBack';
 import useLang from '../../../hooks/useLang';
 import useLastCallback from '../../../hooks/useLastCallback';
 
+import InvitePreviewSetting from './InvitePreviewSetting';
+
 import Island from '../../gili/layout/Island';
 import Row, { RowDividerInset, RowIcon } from '../../gili/layout/Row';
 import Switch from '../../gili/primitives/Switch';
@@ -300,6 +302,9 @@ const ManageChannel = ({
             onClick={handleClickReactions}
             disabled={!canChangeInfo}
           />
+          {isActive && chat.isOwner && isChatChannel(chat) && !isChatPublic(chat) && (
+            <InvitePreviewSetting key={chat.id} chat={chat} />
+          )}
           {hasAutoTranslationAvailable && (
             <Row
               before={<RowIcon name="language" />}

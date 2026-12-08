@@ -2232,6 +2232,18 @@ export async function fetchSponsoredPeer({ query }: { query: string }) {
   return buildApiSponsoredPeer(result.peers[0]);
 }
 
+export function getInvitePreview({ chat }: { chat: ApiChat }) {
+  return invokeRequest(new GramJs.channels.GetInvitePreview({
+    channel: buildInputChannel(chat.id, chat.accessHash),
+  }));
+}
+
+export function setInvitePreview({ chat, enabled }: { chat: ApiChat; enabled: boolean }) {
+  return invokeRequest(new GramJs.channels.SetInvitePreview({
+    channel: buildInputChannel(chat.id, chat.accessHash), enabled,
+  }));
+}
+
 export function toggleAutoTranslation({
   chat, isEnabled,
 }: {

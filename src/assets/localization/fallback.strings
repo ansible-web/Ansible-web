@@ -2749,6 +2749,8 @@
 "MonoforumStatus" = "Direct messages";
 "MonoforumComposerPlaceholder" = "Choose a message to reply";
 "ChannelSendMessage" = "Direct Messages";
+"ChannelInvitePreviewTitle" = "Preview history by invite link";
+"ChannelInvitePreviewHelp" = "With 201 or more subscribers, guests can read posts for five minutes through existing and new invitations. Turning this off ends active previews.";
 "AutomaticTranslation" = "Automatic Translation";
 "ComposerEmbeddedMessageSuggestedPostTitle" = "Suggest a Post Below";
 "ComposerEmbeddedMessageSuggestedPostDescription" = "Tap to offer a price for publishing";
